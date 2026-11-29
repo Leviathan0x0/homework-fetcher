@@ -155,7 +155,7 @@ export function SiteHeader({
   onNavigate,
   onUnreadCountChange,
   onOpenChangelog,
-  hasNewChangelogUpdate: _hasNewChangelogUpdate = false,
+  hasNewChangelogUpdate = false,
   chatOpen = false,
   onChatBack,
   onChatMore,
@@ -172,11 +172,11 @@ export function SiteHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 flex shrink-0 items-center justify-between gap-2",
-        // Mobile: no full-width bar; only the floating pills intercept pointers.
-        "max-md:z-30 max-md:pointer-events-none max-md:px-3.5 max-md:pt-[max(0.5rem,env(safe-area-inset-top))] max-md:pb-1 max-md:pl-[max(0.875rem,env(safe-area-inset-left))] max-md:pr-[max(0.875rem,env(safe-area-inset-right))]",
-        // Desktop: keep the full-width topbar with border and backdrop.
-        "md:z-20 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:border-neutral-200/70 md:dark:border-neutral-800/70 md:bg-white/80 md:dark:bg-[#09090b]/80 md:backdrop-blur-2xl md:px-4 lg:px-6 md:pt-[env(safe-area-inset-top)] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))]"
+        "flex shrink-0 items-center justify-between gap-2",
+        // Mobile: fixed floating overlay so no blank topbar occupies layout height.
+        "max-md:fixed max-md:inset-x-0 max-md:top-0 max-md:z-30 max-md:pointer-events-none max-md:px-3.5 max-md:pt-[max(0.5rem,env(safe-area-inset-top))] max-md:pb-1 max-md:pl-[max(0.875rem,env(safe-area-inset-left))] max-md:pr-[max(0.875rem,env(safe-area-inset-right))]",
+        // Desktop: keep the full-width sticky topbar with border and backdrop.
+        "md:sticky md:top-0 md:z-20 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:border-neutral-200/70 md:dark:border-neutral-800/70 md:bg-white/80 md:dark:bg-[#09090b]/80 md:backdrop-blur-2xl md:px-4 lg:px-6 md:pt-[env(safe-area-inset-top)] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))]"
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
@@ -264,9 +264,18 @@ export function SiteHeader({
       </div>
 
       <div className="flex items-center gap-2">
-        <PWAInstallPrompt variant="button" />
+        <div
+          className={cn(
+            "transition-[max-width,opacity,filter,transform] duration-250 ease-out motion-reduce:transition-none",
+            chatOpen
+              ? "max-md:max-w-0 max-md:opacity-0 max-md:blur-[6px] max-md:scale-75 max-md:pointer-events-none max-md:overflow-hidden"
+              : "max-md:max-w-[10rem] max-md:opacity-100 max-md:blur-0 max-md:scale-100"
+          )}
+        >
+          <PWAInstallPrompt variant="button" />
+        </div>
 
-        <div className="relative flex items-center md:gap-2 max-md:pointer-events-auto max-md:h-10 max-md:gap-0.5 max-md:rounded-full max-md:p-1">
+        <div className="relative flex items-center md:gap-2 max-md:pointer-events-auto max-md:h-10 max-md:rounded-full max-md:p-1 max-md:transition-all max-md:duration-250">
           {/* Keep backdrop-blur on a sibling layer so mobile fixed NotificationPopover isn't trapped inside the pill box. */}
           <span
             aria-hidden="true"
@@ -276,48 +285,58 @@ export function SiteHeader({
             )}
           />
 
-          {onOpenChangelog && (
-            <button
-              type="button"
-              onClick={onOpenChangelog}
-              className={cn("relative z-[1] gap-1.5 md:w-auto! md:px-2!", MOBILE_PILL_BUTTON_CLASS)}
-              title="What's new"
-              aria-label="What's new"
-            >
-              <Reicon name="sparkles" size={16} />
-              <span className="hidden text-xs font-medium sm:inline">What&apos;s new</span>
-            </button>
-          )}
-
-          {showNotifications && (
-            <div className="relative z-10">
-              <NotificationPopover
-                role={role}
-                unreadCount={unreadCount}
-                onNavigate={onNavigate}
-                onCountChange={onUnreadCountChange}
-              />
-            </div>
-          )}
-
-          <AnimatedThemeToggler
-            theme={theme === "dark" ? "dark" : "light"}
-            onThemeChange={onThemeChange}
-            className={cn("relative z-[1]", MOBILE_PILL_BUTTON_CLASS)}
-            title="Toggle theme"
-            aria-label="Toggle theme"
-          />
-
-          <button
-            onClick={onOpenSettings}
-            onMouseEnter={() => setHoveredButton('settings')}
-            onMouseLeave={() => setHoveredButton(null)}
-            className={cn("relative z-[1]", MOBILE_PILL_BUTTON_CLASS)}
-            title="Settings"
-            aria-label="Settings"
+          <div
+            data-testid="site-header-secondary-actions"
+            className={cn(
+              "relative z-[1] flex items-center md:gap-2 max-md:gap-0.5 transition-[max-width,opacity,filter,transform] duration-250 ease-out motion-reduce:transition-none",
+              chatOpen
+                ? "max-md:max-w-0 max-md:opacity-0 max-md:blur-[6px] max-md:scale-75 max-md:pointer-events-none max-md:overflow-hidden"
+                : "max-md:max-w-[14rem] max-md:opacity-100 max-md:blur-0 max-md:scale-100"
+            )}
           >
-            <Reicon name="settings" size={16} preset="gear" isActive={activeView === "settings" || hoveredButton === 'settings'} />
-          </button>
+            {onOpenChangelog && hasNewChangelogUpdate && (
+              <button
+                type="button"
+                onClick={onOpenChangelog}
+                className={cn("relative z-[1] gap-1.5 md:w-auto! md:px-2!", MOBILE_PILL_BUTTON_CLASS)}
+                title="What's new"
+                aria-label="What's new"
+              >
+                <Reicon name="sparkles" size={16} />
+                <span className="hidden text-xs font-medium sm:inline">What&apos;s new</span>
+              </button>
+            )}
+
+            {showNotifications && (
+              <div className="relative z-10">
+                <NotificationPopover
+                  role={role}
+                  unreadCount={unreadCount}
+                  onNavigate={onNavigate}
+                  onCountChange={onUnreadCountChange}
+                />
+              </div>
+            )}
+
+            <AnimatedThemeToggler
+              theme={theme === "dark" ? "dark" : "light"}
+              onThemeChange={onThemeChange}
+              className={cn("relative z-[1]", MOBILE_PILL_BUTTON_CLASS)}
+              title="Toggle theme"
+              aria-label="Toggle theme"
+            />
+
+            <button
+              onClick={onOpenSettings}
+              onMouseEnter={() => setHoveredButton('settings')}
+              onMouseLeave={() => setHoveredButton(null)}
+              className={cn("relative z-[1]", MOBILE_PILL_BUTTON_CLASS)}
+              title="Settings"
+              aria-label="Settings"
+            >
+              <Reicon name="settings" size={16} preset="gear" isActive={activeView === "settings" || hoveredButton === 'settings'} />
+            </button>
+          </div>
 
           {chatOpen && onChatMore && (
             <button

@@ -30,11 +30,10 @@ export const BlurTransition: React.FC<BlurTransitionProps> = ({
       <motion.div
         key={transitionKey}
         data-testid={testId}
-        initial={prefersReducedMotion ? false : { opacity: 0, filter: 'blur(8px)', y: 6 }}
+        initial={prefersReducedMotion ? false : { opacity: 0, filter: 'blur(8px)' }}
         animate={{
           opacity: 1,
           filter: 'blur(0px)',
-          y: 0,
           transition: { duration: prefersReducedMotion ? 0 : 0.22, ease: BLUR_EASE },
         }}
         exit={
@@ -43,7 +42,6 @@ export const BlurTransition: React.FC<BlurTransitionProps> = ({
             : {
                 opacity: 0,
                 filter: 'blur(6px)',
-                y: -4,
                 transition: { duration: 0.11, ease: BLUR_EASE },
               }
         }

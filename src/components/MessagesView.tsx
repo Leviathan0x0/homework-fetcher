@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { apiFetch } from '../lib/api';
 import { messagingService, homeworkService } from '../services/api';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { compressImage, isCompressibleImage, formatBytes } from '../utils/imageCompression';
 import { MAX_UPLOAD_BYTES } from '../lib/api';
 import { friendlyContentError } from '../utils/friendlyErrors';
@@ -12,6 +12,8 @@ import {
   formatChatListTime,
   sameCalendarDay,
 } from '../utils/dateUtils';
+import { detectSubject } from '../utils/subjectDetector';
+import { avatarPastel } from '../utils/avatarPastel';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { MonitoringNoticeDialog } from './MonitoringNoticeDialog';
 import { AuthenticatedImage } from './AuthenticatedImage';
@@ -92,16 +94,19 @@ const ConversationRow = React.memo(function ConversationRow({
       onClick={() => onOpen(conv.id)}
       className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left cursor-pointer"
     >
-      {conv.type === 'section' ? (
+      {conv.type === 'section' ? (() => {
+        const pastel = avatarPastel(conv.section || 'group');
+        return (
         <div className={cn(
           'flex size-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold',
-          unread
-            ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900'
-            : 'bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200'
+          pastel.bg,
+          pastel.text,
+          unread && 'ring-2 ring-neutral-900/10 dark:ring-white/15'
         )}>
           <Reicon name="users" size={20} />
         </div>
-      ) : (
+        );
+      })() : (
         <ProfileAvatar
           src={conv.otherUser?.profilePictureUrl}
           name={userLabel(conv.otherUser)}
@@ -178,7 +183,7 @@ const ConversationRow = React.memo(function ConversationRow({
       ) : conv.type === 'section' ? (
         <Reicon name="logout" size={14} />
       ) : (
-        <Reicon name="trash-2" size={14} />
+        <Reicon name="trash" size={14} />
       )}
     </button>
   </div>
@@ -356,7 +361,7 @@ const MessageRow = React.memo(function MessageRow({
                   {deleting ? (
                     <Ring className="size-3.5" />
                   ) : (
-                    <Reicon name="trash-2" size={14} />
+                    <Reicon name="trash" size={14} />
                   )}
                 </button>
               )}
@@ -1651,7 +1656,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
 
   const inboxContent = (
     <div className="h-full flex flex-col bg-[#f7f7f8] dark:bg-[#0c0c0e]">
-      <div className="px-4 pt-4 pb-3 border-b border-neutral-200/70 dark:border-neutral-800/70 shrink-0 space-y-3">
+      <div className="px-4 pt-[calc(3.75rem+env(safe-area-inset-top))] md:pt-4 pb-3 border-b border-neutral-200/70 dark:border-neutral-800/70 shrink-0 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
             Messages
@@ -1710,7 +1715,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
           tintClassName="bg-gradient-to-b from-[#f7f7f8]/80 via-[#f7f7f8]/30 to-transparent dark:from-[#0c0c0e]/85 dark:via-[#0c0c0e]/35 dark:to-transparent"
           className="md:hidden absolute inset-x-0 top-0 z-10 h-10"
         />
-        <div ref={inboxScrollRef} className="flex-1 overflow-y-auto">
+        <div ref={inboxScrollRef} className="flex-1 overflow-y-auto pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-2">
           <BlurTransition
             transitionKey={
               searching
@@ -1821,28 +1826,127 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
           className="absolute inset-x-0 top-0 z-10 h-16 sm:h-20"
         />
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-1.5 sm:pt-2">
-          <div className="pointer-events-auto flex flex-col items-center">
-            {activeConv?.type === 'section' ? (
-              <div className="flex size-12 sm:size-13 items-center justify-center rounded-full bg-neutral-200 text-neutral-800 ring-2 ring-white/80 shadow-sm dark:bg-neutral-700 dark:text-white dark:ring-white/10">
-                <Reicon name="users" size={20} />
-              </div>
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-3 sm:pt-2">
+          {(() => {
+            const groupPastel = avatarPastel(activeConv?.section || userSection || 'group');
+            const headerBody = (
+              <>
+                {activeConv?.type === 'section' ? (
+                  <div className={cn(
+                    'flex size-12 sm:size-13 items-center justify-center rounded-full ring-2 ring-white/80 shadow-sm dark:ring-white/10',
+                    groupPastel.bg,
+                    groupPastel.text
+                  )}>
+                    <Reicon name="users" size={20} />
+                  </div>
+                ) : (
+                  <ProfileAvatar
+                    src={activeConv?.otherUser?.profilePictureUrl}
+                    name={otherName}
+                    className="size-12 sm:size-13 text-[17px] ring-2 ring-white/80 shadow-sm dark:ring-white/10"
+                  />
+                )}
+                <div className="relative z-10 -mt-2.5 rounded-full bg-white/95 px-3 py-0.5 text-[12.5px] font-semibold text-neutral-900 shadow-sm ring-1 ring-neutral-200/80 backdrop-blur-md dark:bg-[#141417]/85 dark:text-white dark:ring-white/10">
+                  {otherName}
+                </div>
+                {(otherSection || activeConv?.muted) && (
+                  <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#fafafa]/80 px-2 py-px text-[10px] text-neutral-500 backdrop-blur-xs dark:bg-[#09090b]/70 dark:text-neutral-400">
+                    {otherSection && <span className="truncate">{otherSection}</span>}
+                    {otherSection && activeConv?.muted && <span aria-hidden="true">•</span>}
+                    {activeConv?.muted && (
+                      <Reicon
+                        name="bell-off"
+                        size={10}
+                        aria-label="Muted"
+                        className="shrink-0 text-neutral-400 dark:text-neutral-500"
+                      />
+                    )}
+                  </span>
+                )}
+              </>
+            );
+            const headerClass = 'pointer-events-auto flex flex-col items-center';
+            return activeConv?.type === 'section' ? (
+              <button
+                type="button"
+                onClick={openMembersPanel}
+                title="View classmates"
+                aria-label={`View ${otherName} members`}
+                className={cn(headerClass, 'cursor-pointer')}
+              >
+                {headerBody}
+              </button>
             ) : (
-              <ProfileAvatar
-                src={activeConv?.otherUser?.profilePictureUrl}
-                name={otherName}
-                className="size-12 sm:size-13 text-[17px] ring-2 ring-white/80 shadow-sm dark:ring-white/10"
-              />
-            )}
-            <div className="relative z-10 -mt-2.5 rounded-full bg-white/95 px-3 py-0.5 text-[12.5px] font-semibold text-neutral-900 shadow-sm ring-1 ring-neutral-200/80 backdrop-blur-md dark:bg-[#141417]/85 dark:text-white dark:ring-white/10">
-              {otherName}
-            </div>
-            {otherSection && (
-              <span className="mt-0.5 rounded-full bg-[#fafafa]/80 px-2 py-px text-[10px] text-neutral-500 backdrop-blur-xs dark:bg-[#09090b]/70 dark:text-neutral-400">
-                {otherSection}
-              </span>
-            )}
-          </div>
+              <div className={headerClass}>{headerBody}</div>
+            );
+          })()}
+        </div>
+
+        <div className="pointer-events-none absolute inset-x-0 top-[5.75rem] z-20 flex justify-center px-3">
+          <AnimatePresence>
+            {activeConv?.pinnedHomework && (() => {
+              const pinned = activeConv.pinnedHomework;
+              const subjectInfo = detectSubject(pinned.content || '', pinned.subject, pinned.type);
+              return (
+                <motion.div
+                  key={pinned.id || 'pinned-hw'}
+                  role="status"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: -4, scale: 0.97, filter: 'blur(4px)' }}
+                  animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.96, filter: 'blur(4px)' }}
+                  transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  className="pointer-events-auto flex max-w-[min(92vw,30rem)] items-center gap-2 rounded-full border border-neutral-200/80 bg-white/90 py-1.5 pl-1.5 pr-1.5 shadow-[0_8px_24px_-4px_rgba(15,23,42,0.10)] backdrop-blur-2xl dark:border-white/12 dark:bg-[#141417]/90"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handlePinHomework(null)}
+                    disabled={pinning}
+                    title="Unpin homework"
+                    aria-label="Unpin homework"
+                    className="group/pin relative flex size-6 shrink-0 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white cursor-pointer disabled:opacity-50"
+                  >
+                    <Reicon
+                      name="pin"
+                      size={13}
+                      className="transition-all duration-150 group-hover/pin:scale-75 group-hover/pin:opacity-0 group-focus-visible/pin:scale-75 group-focus-visible/pin:opacity-0"
+                    />
+                    <Reicon
+                      name="x"
+                      size={13}
+                      className="absolute scale-75 opacity-0 transition-all duration-150 group-hover/pin:scale-100 group-hover/pin:opacity-100 group-focus-visible/pin:scale-100 group-focus-visible/pin:opacity-100"
+                    />
+                  </button>
+
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span
+                      className={cn(
+                        'inline-flex shrink-0 items-center rounded-full border px-2 py-1 text-[11px] font-semibold',
+                        subjectInfo.badgeClass
+                      )}
+                    >
+                      {subjectInfo.name}
+                    </span>
+                    {pinned.date ? (
+                      <span className="truncate text-[11.5px] font-normal text-neutral-500 dark:text-neutral-400">
+                        {pinned.date}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {pinned.attachmentUrl && (
+                    <a
+                      href={pinned.attachmentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ml-2 inline-flex shrink-0 items-center rounded-full bg-neutral-900 px-2 py-1.5 text-[11px] font-medium text-white transition-all hover:bg-neutral-800 active:scale-95 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+                    >
+                      Open PDF
+                    </a>
+                  )}
+                </motion.div>
+              );
+            })()}
+          </AnimatePresence>
         </div>
 
         <div
@@ -1872,7 +1976,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
                 }}
                 className={MOBILE_ACTION_CLASS}
               >
-                <Reicon name="paperclip" size={15} />
+                <Reicon name="pin" size={15} />
                 {activeConv?.pinnedHomeworkId ? 'Unpin homework' : 'Pin homework'}
               </button>
               {activeConv?.type === 'section' && (
@@ -1919,58 +2023,12 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
                 }}
                 className={cn(MOBILE_ACTION_CLASS, 'text-rose-600 dark:text-rose-300')}
               >
-                <Reicon name={activeConv?.type === 'section' ? 'logout' : 'trash-2'} size={15} />
+                <Reicon name={activeConv?.type === 'section' ? 'logout' : 'trash'} size={15} />
                 {activeConv?.type === 'section' ? 'Leave class' : 'Delete chat'}
               </button>
             </div>
           )}
         </div>
-
-        {activeConv?.pinnedHomework && (
-          <div className="relative z-10 mx-3 mt-[4.75rem] sm:mt-[5.25rem] mb-0 flex items-start gap-2.5 rounded-xl border border-amber-200/70 dark:border-amber-900/40 bg-amber-50/90 dark:bg-amber-950/30 px-3 py-2.5 shrink-0" role="status">
-            <Reicon name="paperclip" size={14} className="text-amber-700 dark:text-amber-400 mt-0.5 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80 mb-0.5">
-                Pinned homework in this chat
-              </p>
-              <p className="text-[12px] font-semibold text-amber-950 dark:text-amber-100 truncate">
-                {activeConv.pinnedHomework.subject}
-                {activeConv.pinnedHomework.date ? (
-                  <span className="font-normal text-amber-800/70 dark:text-amber-300/70">
-                    {' '}
-                    · {activeConv.pinnedHomework.date}
-                  </span>
-                ) : null}
-              </p>
-              {activeConv.pinnedHomework.content && (
-                <p className="text-[11px] text-amber-900/70 dark:text-amber-200/60 line-clamp-2 mt-0.5">
-                  {activeConv.pinnedHomework.content}
-                </p>
-              )}
-              {activeConv.pinnedHomework.attachmentUrl && (
-                <a
-                  href={activeConv.pinnedHomework.attachmentUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-300 hover:underline"
-                >
-                  <Reicon name="file-text" size={12} className="w-3 h-3" />
-                  Open PDF
-                  <Reicon name="download" size={12} className="w-3 h-3" />
-                </a>
-              )}
-            </div>
-            <button
-              onClick={() => handlePinHomework(null)}
-              disabled={pinning}
-              className="p-1 rounded-md text-amber-700/70 dark:text-amber-400/70 hover:text-amber-900 dark:hover:text-amber-200 cursor-pointer shrink-0"
-              title="Unpin"
-              aria-label="Unpin homework"
-            >
-              <Reicon name="x" size={14} />
-            </button>
-          </div>
-        )}
 
         <div
           ref={messagesScrollRef}
@@ -1982,7 +2040,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
           }}
           className={cn(
             'flex-1 overflow-y-auto px-3 sm:px-5 pb-4 relative',
-            activeConv?.pinnedHomework ? 'pt-3' : 'pt-[4.75rem] sm:pt-[5.25rem]'
+            activeConv?.pinnedHomework ? 'pt-[7.75rem]' : 'pt-[5.5rem] sm:pt-[5.25rem]'
           )}
         >
           <BlurTransition
@@ -2047,20 +2105,21 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
             )}
           </BlurTransition>
           <div ref={messagesEndRef} />
-
-          {showScrollBottom && (
-            <button
-              onClick={() => {
-                stickToBottomRef.current = true;
-                scrollToBottom('smooth');
-              }}
-              aria-label="Scroll to bottom"
-              className="sticky bottom-2 left-full -translate-x-10 z-30 p-2 rounded-full bg-white dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 border border-neutral-200 dark:border-neutral-700 shadow-sm hover:text-neutral-900 dark:hover:text-white cursor-pointer"
-            >
-              <Reicon name="arrow-down" size={16} />
-            </button>
-          )}
         </div>
+
+        {showScrollBottom && (
+          <button
+            type="button"
+            onClick={() => {
+              stickToBottomRef.current = true;
+              scrollToBottom('smooth');
+            }}
+            aria-label="Scroll to bottom"
+            className="absolute bottom-3 right-6 sm:right-7 z-30 flex size-9 items-center justify-center rounded-full border border-neutral-200/90 bg-white/95 text-neutral-700 shadow-md backdrop-blur-md transition-all hover:bg-white hover:text-neutral-950 active:scale-95 dark:border-white/15 dark:bg-[#1a1a1f]/95 dark:text-neutral-200 dark:hover:bg-[#222228] dark:hover:text-white cursor-pointer"
+          >
+            <Reicon name="chevron-down" size={16} />
+          </button>
+        )}
 
         <ProgressiveBlur
           position="bottom"
@@ -2239,70 +2298,106 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
         )}
       </div>
 
-      {showMembers && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#141417] border border-neutral-200 dark:border-neutral-800 shadow-2xl max-h-[80vh] flex flex-col">
-            <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
-              <div className="min-w-0">
-                <h3 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 truncate">
-                  {classGroupLabel(activeConv?.section || userSection)}
-                </h3>
-                <p className="text-[11px] text-neutral-400 mt-0.5">
-                  Classmates on the app
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowMembers(false)}
-                className="p-1 rounded-full text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 transition-colors cursor-pointer"
-              >
-                <Reicon name="x" size={16} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto px-2 py-2">
-              {membersLoading ? (
-                <div className="flex items-center justify-center py-10">
-                  <Ring className="size-4 text-neutral-400" />
+      <AnimatePresence>
+        {showMembers && (
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: 'easeOut' }}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowMembers(false);
+            }}
+          >
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label={classGroupLabel(activeConv?.section || userSection)}
+              initial={
+                prefersReducedMotion
+                  ? false
+                  : { opacity: 0, scale: 0.97, y: 10, filter: 'blur(12px)' }
+              }
+              animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }}
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, scale: 0.97, y: 8, filter: 'blur(8px)' }
+              }
+              transition={{ duration: prefersReducedMotion ? 0 : 0.26, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#141417] border border-neutral-200 dark:border-neutral-800 shadow-2xl max-h-[80vh] flex flex-col overflow-hidden"
+            >
+              <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
+                <div className="min-w-0 pt-0.5">
+                  <h3 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 truncate">
+                    {classGroupLabel(activeConv?.section || userSection)}
+                  </h3>
+                  <p className="text-[11px] text-neutral-400 mt-0.5">
+                    Classmates on the app
+                  </p>
                 </div>
-              ) : sectionMembers.length === 0 ? (
-                <p className="text-xs text-neutral-400 text-center py-10 px-4">
-                  No classmates have joined yet. When they log in, they’ll appear here automatically.
-                </p>
-              ) : (
-                <ul className="space-y-0.5">
-                  {sectionMembers.map((m) => (
-                    <li key={m.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowMembers(false);
-                          if (m.id) handleInitiateChat(m);
-                        }}
-                        className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-                      >
-                        <ProfileAvatar
-                          src={m.profilePictureUrl}
-                          name={m.displayName || 'Classmate'}
-                          className="size-9 text-[12px]"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[13px] font-medium text-neutral-900 dark:text-neutral-100 truncate">
-                            {m.displayName || 'Classmate'}
-                          </p>
-                          <p className="text-[11px] text-neutral-500 truncate mt-0.5">
-                            Classmate
-                          </p>
-                        </div>
-                        <span className="text-[10px] font-medium text-neutral-400 shrink-0">Message</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+                <button
+                  type="button"
+                  onClick={() => setShowMembers(false)}
+                  aria-label="Close classmates list"
+                  className="-mt-1.5 -mr-1.5 p-1.5 rounded-full text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                >
+                  <Reicon name="x" size={16} />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto px-2 py-2">
+                {membersLoading ? (
+                  <div className="flex items-center justify-center py-10">
+                    <Ring className="size-4 text-neutral-400" />
+                  </div>
+                ) : sectionMembers.length === 0 ? (
+                  <p className="text-xs text-neutral-400 text-center py-10 px-4">
+                    No classmates have joined yet. When they log in, they’ll appear here automatically.
+                  </p>
+                ) : (
+                  <ul className="space-y-0.5">
+                    {sectionMembers.map((m) => (
+                      <li key={m.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowMembers(false);
+                            if (m.id) handleInitiateChat(m);
+                          }}
+                          aria-label={`Message ${m.displayName || 'Classmate'}`}
+                          className="group/member w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-neutral-100/80 dark:hover:bg-neutral-800/70 transition-colors cursor-pointer"
+                        >
+                          <ProfileAvatar
+                            src={m.profilePictureUrl}
+                            name={m.displayName || 'Classmate'}
+                            className="size-9 text-[12px]"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[13px] font-medium text-neutral-900 dark:text-neutral-100 truncate">
+                              {m.displayName || 'Classmate'}
+                            </p>
+                            <p className="text-[11px] text-neutral-500 truncate mt-0.5">
+                              Classmate
+                            </p>
+                          </div>
+                          <Reicon
+                            name="pencil"
+                            size={15}
+                            aria-hidden="true"
+                            className="shrink-0 text-neutral-400 transition-colors group-hover/member:text-neutral-900 dark:group-hover/member:text-white"
+                          />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {showNewModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">

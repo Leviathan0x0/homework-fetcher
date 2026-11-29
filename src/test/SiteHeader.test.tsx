@@ -32,6 +32,7 @@ describe('SiteHeader mobile pill layout', () => {
     );
 
     const header = screen.getByRole('banner');
+    expect(header.className).toContain('max-md:fixed');
     expect(header.className).toContain('max-md:pointer-events-none');
     expect(header.className).not.toMatch(/(?:^|\s)border-b(?:\s|$)/);
     expect(header.className).not.toMatch(/(?:^|\s)bg-white\/80(?:\s|$)/);
@@ -53,7 +54,8 @@ describe('SiteHeader mobile pill layout', () => {
     const themeButton = screen.getByRole('button', { name: /toggle theme/i });
     const settingsButton = screen.getByRole('button', { name: /settings/i });
 
-    const rightPill = settingsButton.parentElement as HTMLElement;
+    const secondaryActions = screen.getByTestId('site-header-secondary-actions');
+    const rightPill = secondaryActions.parentElement as HTMLElement;
     expect(rightPill).toContainElement(notificationsButton);
     expect(rightPill).toContainElement(themeButton);
     expect(rightPill).toContainElement(settingsButton);
@@ -62,7 +64,7 @@ describe('SiteHeader mobile pill layout', () => {
     expect(settingsButton.className).not.toContain('max-[350px]:hidden');
   });
 
-  it('puts chat back in a separate mobile-only left pill and chat options in the mobile-only right pill', () => {
+  it('puts chat back in a separate mobile-only left pill, blurs out secondary icons on mobile chat, and keeps chat options in the right pill', () => {
     const onChatBack = vi.fn();
     const onChatMore = vi.fn();
     render(
@@ -86,11 +88,11 @@ describe('SiteHeader mobile pill layout', () => {
       </SidebarProvider>
     );
 
-    const settingsButton = screen.getByRole('button', { name: 'Settings' });
-    const rightPill = settingsButton.parentElement as HTMLElement;
+    const secondaryActions = screen.getByTestId('site-header-secondary-actions');
     const back = screen.getByRole('button', { name: 'Back to conversations' });
     const leftPill = back.parentElement as HTMLElement;
     const more = screen.getByRole('button', { name: 'Conversation options' });
+    const rightPill = more.parentElement as HTMLElement;
 
     expect(rightPill).not.toContainElement(back);
     expect(leftPill).toContainElement(back);
@@ -98,6 +100,9 @@ describe('SiteHeader mobile pill layout', () => {
     expect(leftPill.className).toContain('rounded-full');
     expect(rightPill).toContainElement(more);
     expect(more.className).toContain('md:hidden');
+    expect(secondaryActions.className).toContain('max-md:opacity-0');
+    expect(secondaryActions.className).toContain('max-md:blur-[6px]');
+    expect(secondaryActions.className).toContain('max-md:max-w-0');
     // Mobile sidebar trigger pill is hidden in Messages; only the desktop trigger remains.
     const triggersInMessages = screen.getAllByRole('button', { name: /toggle sidebar/i });
     expect(triggersInMessages).toHaveLength(1);
@@ -108,7 +113,7 @@ describe('SiteHeader mobile pill layout', () => {
     expect(onChatMore).toHaveBeenCalledOnce();
   });
 
-  it('always shows the labeled What\'s new button when onOpenChangelog is provided', () => {
+  it('shows the What\'s new button only while there is an unseen changelog update', () => {
     const renderHeader = (hasNewChangelogUpdate: boolean) => (
       <SidebarProvider>
         <SiteHeader
@@ -133,7 +138,7 @@ describe('SiteHeader mobile pill layout', () => {
     expect(screen.getByRole('button', { name: "What's new" })).toHaveTextContent("What's new");
 
     rerender(renderHeader(false));
-    expect(screen.getByRole('button', { name: "What's new" })).toHaveTextContent("What's new");
+    expect(screen.queryByRole('button', { name: "What's new" })).not.toBeInTheDocument();
   });
 
   it('renders non-clickable section labels, centered chevron separators, and clickable parent crumbs without Student Portal text', () => {

@@ -116,7 +116,7 @@ const HomeworkCardImpl: React.FC<HomeworkCardProps> = ({
             onClick={handleDeleteNote}
             className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-rose-600 transition-colors duration-200 hover:text-rose-700 hover:underline dark:text-rose-400 dark:hover:text-rose-300"
           >
-            <Reicon name="trash-2" size={12} />
+            <Reicon name="trash" size={12} />
             <span>Delete</span>
           </button>
         ) : (
@@ -174,7 +174,7 @@ const HomeworkCardImpl: React.FC<HomeworkCardProps> = ({
                 title="Delete note"
                 aria-label="Delete note"
               >
-                <Reicon name="trash-2" size={12} />
+                <Reicon name="trash" size={12} />
               </button>
             </div>
           )}

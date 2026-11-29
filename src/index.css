@@ -13,11 +13,13 @@
   }
   body {
     @apply bg-background text-foreground;
+    scrollbar-gutter: stable;
   }
   html {
     @apply font-sans;
-    /* Keep the viewport width fixed when calendar details add or remove a page scrollbar. */
+    /* Keep the viewport width fixed when a filtered list adds or removes a scrollbar. */
     scrollbar-gutter: stable;
+    overflow-y: scroll;
   }
 }
 

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { AppSidebar } from '../components/app-sidebar';
+import { AppSidebar, VIEW_GLASS_COLORS } from '../components/app-sidebar';
 import { SidebarProvider } from '../components/ui/sidebar';
 
 describe('AppSidebar', () => {
@@ -114,5 +114,6 @@ describe('AppSidebar', () => {
     expect(footer?.className).not.toContain('group-data-[collapsible=icon]:p-');
     expect(signOut.className).not.toContain('group-data-[collapsible=icon]:justify-');
     expect(avatar.parentElement?.parentElement?.className).not.toContain('group-data-[collapsible=icon]:justify-');
+    expect(VIEW_GLASS_COLORS.developers).toBe('#F97316');
   });
 });

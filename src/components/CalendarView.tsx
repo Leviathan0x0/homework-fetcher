@@ -202,12 +202,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const selectedDateLabel = useMemo(() => {
     const [y, m, d] = selectedYmd.split('-').map(Number);
     if (!y || !m || !d) return selectedYmd;
-    return new Intl.DateTimeFormat('en-US', {
-      weekday: 'long',
+    const date = new Date(y, m - 1, d);
+    const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(date);
+    const rest = new Intl.DateTimeFormat('en-US', {
       month: 'long',
       day: 'numeric',
       year: 'numeric',
-    }).format(new Date(y, m - 1, d));
+    }).format(date);
+    return `${weekday} • ${rest}`;
   }, [selectedYmd]);
 
   const selectedHomework = useMemo(

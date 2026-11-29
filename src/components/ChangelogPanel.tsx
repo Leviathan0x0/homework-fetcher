@@ -488,20 +488,22 @@ export const ChangelogPanel: React.FC<ChangelogPanelProps> = ({
               className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200/90 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-neutral-950 dark:border-neutral-700/80 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white"
             >
               <span>View on</span>
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                className="size-4 shrink-0"
-              >
-                <circle cx="12" cy="12" r="11" fill="#18181b" />
-                <path
-                  fill="#ffffff"
-                  fillRule="evenodd"
-                  clipRule="evenodd"
-                  d="M12 4.5C7.86 4.5 4.5 7.86 4.5 12c0 3.31 2.15 6.12 5.13 7.11.38.07.51-.16.51-.36 0-.18-.01-.77-.01-1.4-1.88.35-2.37-.46-2.52-.88-.08-.22-.45-.88-.77-1.06-.26-.14-.64-.49-.01-.5.59-.01 1.02.55 1.16.77.68 1.14 1.76.82 2.19.62.07-.49.26-.82.48-1.01-1.67-.19-3.41-.83-3.41-3.71 0-.82.29-1.49.77-2.01-.08-.19-.34-.96.07-2 0 0 .63-.2 2.06.77a7.16 7.16 0 0 1 3.76 0c1.43-.97 2.06-.77 2.06-.77.41 1.04.15 1.81.07 2 .48.52.77 1.19.77 2.01 0 2.89-1.75 3.52-3.42 3.71.27.23.51.69.51 1.39 0 1.01-.01 1.82-.01 2.07 0 .2.14.44.52.36C17.35 18.12 19.5 15.31 19.5 12c0-4.14-3.36-7.5-7.5-7.5Z"
-                />
-              </svg>
-              <strong className="font-bold">GitHub</strong>
+              <span className="inline-flex items-center gap-0.5">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="size-4 shrink-0"
+                >
+                  <circle cx="12" cy="12" r="11" fill="#18181b" />
+                  <path
+                    fill="#ffffff"
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M12 4.5C7.86 4.5 4.5 7.86 4.5 12c0 3.31 2.15 6.12 5.13 7.11.38.07.51-.16.51-.36 0-.18-.01-.77-.01-1.4-1.88.35-2.37-.46-2.52-.88-.08-.22-.45-.88-.77-1.06-.26-.14-.64-.49-.01-.5.59-.01 1.02.55 1.16.77.68 1.14 1.76.82 2.19.62.07-.49.26-.82.48-1.01-1.67-.19-3.41-.83-3.41-3.71 0-.82.29-1.49.77-2.01-.08-.19-.34-.96.07-2 0 0 .63-.2 2.06.77a7.16 7.16 0 0 1 3.76 0c1.43-.97 2.06-.77 2.06-.77.41 1.04.15 1.81.07 2 .48.52.77 1.19.77 2.01 0 2.89-1.75 3.52-3.42 3.71.27.23.51.69.51 1.39 0 1.01-.01 1.82-.01 2.07 0 .2.14.44.52.36C17.35 18.12 19.5 15.31 19.5 12c0-4.14-3.36-7.5-7.5-7.5Z"
+                  />
+                </svg>
+                <strong className="font-bold">GitHub</strong>
+              </span>
             </a>
 
             <button

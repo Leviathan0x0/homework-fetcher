@@ -251,6 +251,10 @@ export const AppShell: React.FC = () => {
         setHasNewChangelogUpdate(unseen);
         if (unseen) {
           setIsChangelogOpen(true);
+          const sha = payload.latestSha || payload.commits?.[0]?.sha;
+          if (sha) {
+            setDismissedChangelogSha(sha);
+          }
         }
       })
       .catch(() => {})
@@ -576,12 +580,12 @@ export const AppShell: React.FC = () => {
           className={cn(
             // Fade + blur, no positional shift.
             "view-swipe-enter motion-reduce:animate-none",
-            "flex-1 w-full min-w-0 mx-auto min-h-0 overflow-x-hidden",
+            "flex-1 w-full min-w-0 mx-auto min-h-0 overflow-x-hidden [scrollbar-gutter:stable]",
             activeView === 'messages'
-              ? "relative h-[calc(100dvh-7rem-env(safe-area-inset-top))] md:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] p-0 max-w-none flex flex-col overflow-hidden"
+              ? "relative h-dvh md:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] p-0 max-w-none flex flex-col overflow-hidden"
               : cn(
                   activeView === 'calendar' ? "max-w-[1400px]" : "max-w-[1100px]",
-                  "px-4 sm:px-6 lg:px-8 py-6 pb-[var(--mobile-nav-clearance,calc(6.5rem+env(safe-area-inset-bottom)))] md:pb-10 space-y-6"
+                  "px-4 sm:px-6 lg:px-8 pt-[calc(4rem+env(safe-area-inset-top))] pb-[var(--mobile-nav-clearance,calc(6.5rem+env(safe-area-inset-bottom)))] md:py-6 md:pb-10 space-y-6"
                 )
           )}
         >
@@ -794,15 +798,13 @@ export const AppShell: React.FC = () => {
           </Suspense>
         )}
 
-        {previewFileUrl && (
-          <Suspense fallback={null}>
-            <FilePreviewSidebar
-              fileUrl={previewFileUrl}
-              onClose={handleClosePreview}
-              originalFilename={previewOriginalFilename}
-            />
-          </Suspense>
-        )}
+        <Suspense fallback={null}>
+          <FilePreviewSidebar
+            fileUrl={previewFileUrl}
+            onClose={handleClosePreview}
+            originalFilename={previewOriginalFilename}
+          />
+        </Suspense>
 
         {isChangelogOpen && (
           <Suspense fallback={null}>

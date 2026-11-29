@@ -64,7 +64,7 @@ export const VIEW_GLASS_COLORS: Record<string, string> = {
   "teacher-students": "#6366F1",
 
   // Account views
-  developers: "#A855F7",
+  developers: "#F97316",
   settings: "#6366F1",
 };
 

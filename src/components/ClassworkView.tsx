@@ -12,6 +12,7 @@ import { parseHomeworkDate } from '../utils/dateUtils';
 import { cn } from '../utils/cn';
 import { PageHeader } from './PageHeader';
 import { SubjectCombobox } from './SubjectCombobox';
+import { filterPillClass } from './SubjectFilterPills';
 import { Ring } from "@/components/loading-ui/ring";
 import { BlurTransition } from './ui/blur-transition';
 interface ClassworkViewProps {
@@ -300,19 +301,16 @@ export const ClassworkView: React.FC<ClassworkViewProps> = ({
       {/* Filter Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Subject Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar">
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 max-w-full no-scrollbar scroll-smooth touch-pan-x">
           {availableSubjects.map((subj) => {
             const isActive = selectedSubject === subj;
+            const subjectClass =
+              isActive && subj !== 'All' ? detectSubject('', subj).badgeClass : undefined;
             return (
               <button
                 key={subj}
                 onClick={() => setSelectedSubject(subj)}
-                className={cn(
-                  'px-3 py-1.5 rounded-xl text-xs font-medium transition-all duration-150 shrink-0 cursor-pointer active:scale-95',
-                  isActive
-                    ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs font-semibold'
-                    : 'bg-neutral-100/80 dark:bg-neutral-800/60 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
-                )}
+                className={filterPillClass(isActive, subjectClass)}
               >
                 {subj}
               </button>
@@ -464,7 +462,7 @@ export const ClassworkView: React.FC<ClassworkViewProps> = ({
                       {deletingId === item.id ? (
                         <Ring className="size-3.5" />
                       ) : (
-                        <Reicon name="trash-2" size={15} />
+                        <Reicon name="trash" size={15} />
                       )}
                     </button>
                   )}

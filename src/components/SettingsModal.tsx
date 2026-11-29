@@ -322,7 +322,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     disabled={pictureBusy}
                     onClick={handleRemovePicture}
                   >
-                    <Reicon name="trash-2" size={14} className="size-3.5" /> Remove
+                    <Reicon name="trash" size={14} className="size-3.5" /> Remove
                   </Button>
                 )}
               </div>

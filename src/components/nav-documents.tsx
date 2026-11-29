@@ -65,7 +65,7 @@ export function NavDocuments({
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive">
-                  <Reicon name="trash-2" size={16} />
+                  <Reicon name="trash" size={16} />
                   <span>Delete</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>

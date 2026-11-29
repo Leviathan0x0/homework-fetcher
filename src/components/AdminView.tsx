@@ -620,7 +620,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ activeSubView = 'admin-ove
                               onClick={() => handleClearModerationHistory(st.studentId, st.displayName)}
                               className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 dark:border-neutral-800 px-2.5 py-1 text-[11px] font-medium text-neutral-600 dark:text-neutral-300 transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-900 cursor-pointer"
                             >
-                              <Reicon name="trash-2" size={12} />
+                              <Reicon name="trash" size={12} />
                               <span>Clear History</span>
                             </button>
                           </div>
@@ -990,7 +990,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ activeSubView = 'admin-ove
                     className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                     title="Delete Alert"
                   >
-                    <Reicon name="trash-2" size={16} />
+                    <Reicon name="trash" size={16} />
                   </button>
                 </div>
               ))

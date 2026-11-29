@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { AuthenticatedImage } from './AuthenticatedImage';
 import { Reicon } from './ui/reicon';
 import { Ring } from "@/components/loading-ui/ring";
@@ -21,12 +22,14 @@ const isValidUrl = (url: string | null | undefined): boolean => {
   }
 };
 
-export const FilePreviewSidebar: React.FC<FilePreviewSidebarProps> = ({ fileUrl, onClose, originalFilename }) => {
+export const FilePreviewSidebar: React.FC<FilePreviewSidebarProps> = ({ fileUrl: rawUrl, onClose, originalFilename }) => {
   const [zoom, setZoom] = useState(1);
   const [loading, setLoading] = useState(true);
   const handlePreviewLoaded = useCallback(() => setLoading(false), []);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  const fileUrl = rawUrl && isValidUrl(rawUrl) ? rawUrl : null;
 
   useEffect(() => {
     setZoom(1);
@@ -52,7 +55,7 @@ export const FilePreviewSidebar: React.FC<FilePreviewSidebarProps> = ({ fileUrl,
     };
   }, [fileUrl]);
 
-  if (!fileUrl || !isValidUrl(fileUrl)) return null;
+  if (!fileUrl) return <AnimatePresence />;
 
   const getFileName = (url: string, fallback?: string | null) => {
     if (fallback) return fallback;
@@ -77,14 +80,31 @@ export const FilePreviewSidebar: React.FC<FilePreviewSidebarProps> = ({ fileUrl,
   const officeViewerUrl = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(absoluteFileUrl)}`;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-md animate-in fade-in duration-200">
+    <AnimatePresence>
+      {fileUrl && (
+    <motion.div
+      key="preview-overlay"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.16, ease: 'easeOut' }}
+      style={{ willChange: 'opacity' }}
+      className="fixed inset-0 z-50 flex justify-end bg-black/60"
+    >
       {/* Backdrop Click */}
       <div className="absolute inset-0" onClick={onClose} />
 
       {/* Slide-over Sidebar */}
-      <aside className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-neutral-200 bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl animate-in slide-in-from-right duration-300 dark:border-neutral-800 dark:bg-[#141417] sm:rounded-l-3xl lg:max-w-3xl">
+      <motion.aside
+        initial={{ x: '100%' }}
+        animate={{ x: 0 }}
+        exit={{ x: '100%' }}
+        transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+        style={{ willChange: 'transform' }}
+        className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-neutral-200 bg-white pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-2xl dark:border-neutral-800 dark:bg-[#141417] lg:max-w-3xl"
+      >
         {/* Sidebar Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200/60 dark:border-neutral-800/60 shrink-0 gap-3 bg-white/40 dark:bg-white/5 backdrop-blur-md">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200/60 dark:border-neutral-800/60 shrink-0 gap-3 bg-white/95 dark:bg-white/5">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-2xl bg-white/80 dark:bg-neutral-800/80 border border-white/50 dark:border-white/10 flex items-center justify-center text-neutral-700 dark:text-neutral-300 shrink-0 shadow-2xs">
               {isImage ? (
@@ -175,7 +195,7 @@ export const FilePreviewSidebar: React.FC<FilePreviewSidebarProps> = ({ fileUrl,
         {/* Content Viewer Area */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-neutral-50/40 dark:bg-neutral-950/40 relative flex flex-col items-center justify-center min-h-0">
           {loading && (isImage || isPdf || isWordDocument) && (
-            <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60 dark:bg-[#141417]/60 backdrop-blur-xs">
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/80 dark:bg-[#141417]/80">
               <Ring className="size-6 text-neutral-500" />
             </div>
           )}
@@ -194,7 +214,7 @@ export const FilePreviewSidebar: React.FC<FilePreviewSidebarProps> = ({ fileUrl,
             </div>
           ) : isPdf ? (
             <div className="flex min-h-0 w-full flex-1">
-              <div className="h-full min-h-0 w-full overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs dark:border-neutral-800">
+              <div className="h-full min-h-0 w-full overflow-hidden border border-neutral-200/80 bg-white shadow-2xs dark:border-neutral-800">
                 <iframe
                   src={fileUrl}
                   title={fileName}
@@ -205,7 +225,7 @@ export const FilePreviewSidebar: React.FC<FilePreviewSidebarProps> = ({ fileUrl,
             </div>
           ) : isWordDocument ? (
             <div className="flex min-h-0 w-full flex-1">
-              <div className="h-full min-h-0 w-full overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-950">
+              <div className="h-full min-h-0 w-full overflow-hidden border border-neutral-200/80 bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-950">
                 <iframe
                   src={officeViewerUrl}
                   title={`Preview of ${fileName}`}
@@ -247,7 +267,9 @@ export const FilePreviewSidebar: React.FC<FilePreviewSidebarProps> = ({ fileUrl,
             </div>
           )}
         </div>
-      </aside>
-    </div>
+      </motion.aside>
+    </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

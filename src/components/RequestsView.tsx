@@ -3,6 +3,7 @@ import { requestService } from '../services/api';
 import { SectionRequest } from '../types/homework';
 import { cn } from '../utils/cn';
 import { PageHeader } from './PageHeader';
+import { filterPillClass } from './SubjectFilterPills';
 import { friendlyContentError } from '../utils/friendlyErrors';
 import { buildHelpPrefill, setPendingMessageOpen } from '../utils/pendingMessageOpen';
 import { Reicon, Reillustration } from './ui/reicon';
@@ -215,26 +216,30 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ userSection, onNavig
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar">
-          {(['all', 'open', 'completed'] as const).map((s) => (
-            <button key={s} onClick={() => setStatusFilter(s)}
-              className={cn('px-3 py-1.5 rounded-xl text-xs font-medium transition-all duration-150 shrink-0 cursor-pointer active:scale-95',
-                statusFilter === s
-                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs font-semibold'
-                  : 'bg-neutral-100/80 dark:bg-neutral-800/60 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
-              )}
-            >
-              {s === 'all' ? 'All' : s === 'open' ? 'Open' : 'Completed'}
-            </button>
-          ))}
-          <span className="mx-1 w-px h-5 bg-neutral-200 dark:bg-neutral-700" />
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 max-w-full no-scrollbar scroll-smooth touch-pan-x">
+          {(['all', 'open', 'completed'] as const).map((s) => {
+            const activeClass =
+              s === 'open'
+                ? 'bg-amber-50 text-amber-700 border-amber-200/60 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/50'
+                : s === 'completed'
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/50'
+                  : undefined;
+            return (
+              <button
+                key={s}
+                onClick={() => setStatusFilter(s)}
+                className={filterPillClass(statusFilter === s, statusFilter === s ? activeClass : undefined)}
+              >
+                {s === 'all' ? 'All' : s === 'open' ? 'Open' : 'Completed'}
+              </button>
+            );
+          })}
+          <span className="mx-1 w-px h-5 bg-neutral-200 dark:bg-neutral-700 shrink-0" />
           {availableCategories.slice(0, 6).map((cat) => (
-            <button key={cat} onClick={() => setCategoryFilter(cat)}
-              className={cn('px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all duration-150 shrink-0 cursor-pointer active:scale-95 flex items-center gap-1',
-                categoryFilter === cat
-                  ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs font-semibold'
-                  : 'bg-neutral-100/80 dark:bg-neutral-800/60 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-200/70 dark:hover:bg-neutral-800'
-              )}
+            <button
+              key={cat}
+              onClick={() => setCategoryFilter(cat)}
+              className={filterPillClass(categoryFilter === cat, 'inline-flex items-center gap-1')}
             >
               {cat !== 'All' && getCategoryIcon(cat)}
               {cat === 'All' ? 'All Categories' : cat}
@@ -367,7 +372,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ userSection, onNavig
                       <button onClick={() => handleDelete(item.id)} disabled={deletingId === item.id}
                         className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer disabled:opacity-50"
                         title="Delete">
-                        {deletingId === item.id ? <Ring className="size-3.5" /> : <Reicon name="trash-2" size={14} />}
+                        {deletingId === item.id ? <Ring className="size-3.5" /> : <Reicon name="trash" size={14} />}
                       </button>
                     )}
                   </div>

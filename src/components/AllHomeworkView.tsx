@@ -2,12 +2,13 @@ import React, { useRef, useState, useMemo, useEffect, useDeferredValue, useCallb
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { HomeworkEntry, ClassworkEntry, SectionRequest, SchoolNotice } from '../types/homework';
 import { formatToISODate, parseHomeworkDate, RECENT_HOMEWORK_WINDOW_DAYS } from '../utils/dateUtils';
-import { homeworkSubjectName, CANONICAL_SUBJECT_NAMES } from '../utils/subjectDetector';
+import { homeworkSubjectName, CANONICAL_SUBJECT_NAMES, detectSubject } from '../utils/subjectDetector';
 import { getHomeworkEntryId as getEntryId } from '../utils/homeworkEntryId';
 import {
   CIRCULAR_NOTICE_FILTERS,
   IMPORTANT_NOTICE_FILTERS,
   getNoticeTag,
+  NOTICE_TAG_META,
   type NoticeTag,
 } from '../utils/noticeTags';
 import { matchesSchoolNoticeQuery } from '../utils/schoolNoticeUtils';
@@ -72,6 +73,11 @@ const ALL_NOTICE_TAG_FILTERS: ReadonlyArray<{ key: NoticeTag; label: string }> =
 ];
 
 const BLUR_EASE = [0.22, 1, 0.36, 1] as const;
+
+const subjectActiveClass = (subject: string) =>
+  cn(detectSubject('', subject).badgeClass, 'shadow-2xs font-semibold');
+const noticeActiveClass = (key: NoticeTag) =>
+  cn(NOTICE_TAG_META[key].badgeClass, 'shadow-2xs font-semibold');
 
 interface AllHomeworkViewProps {
   homework: HomeworkEntry[];
@@ -502,6 +508,7 @@ export const AllHomeworkView: React.FC<AllHomeworkViewProps> = ({
         key: `subject:${subject}`,
         label: subject,
         isSelected: selectedSubject === subject,
+        activeClassName: subjectActiveClass(subject),
         onClick: () => handleSelectSubject(subject),
       }));
     }
@@ -510,6 +517,7 @@ export const AllHomeworkView: React.FC<AllHomeworkViewProps> = ({
         key: `circular-tag:${filter.key}`,
         label: filter.label,
         isSelected: noticeTagFilter === filter.key,
+        activeClassName: noticeActiveClass(filter.key as NoticeTag),
         onClick: () => handleSelectNoticeTag(filter.key as NoticeTag),
       }));
     }
@@ -518,6 +526,7 @@ export const AllHomeworkView: React.FC<AllHomeworkViewProps> = ({
         key: `important-tag:${filter.key}`,
         label: filter.label,
         isSelected: noticeTagFilter === filter.key,
+        activeClassName: noticeActiveClass(filter.key as NoticeTag),
         onClick: () => handleSelectNoticeTag(filter.key as NoticeTag),
       }));
     }
@@ -526,12 +535,14 @@ export const AllHomeworkView: React.FC<AllHomeworkViewProps> = ({
         key: `subject:${subject}`,
         label: subject,
         isSelected: selectedSubject === subject,
+        activeClassName: subjectActiveClass(subject),
         onClick: () => handleSelectSubject(subject),
       })),
       ...ALL_NOTICE_TAG_FILTERS.map((filter) => ({
         key: `notice-tag:${filter.key}`,
         label: filter.label,
         isSelected: noticeTagFilter === filter.key,
+        activeClassName: noticeActiveClass(filter.key),
         onClick: () => handleSelectNoticeTag(filter.key),
       })),
     ];
@@ -734,7 +745,7 @@ export const AllHomeworkView: React.FC<AllHomeworkViewProps> = ({
                       ease: BLUR_EASE,
                     },
                   }}
-                  className={pillClassName(pill.isSelected)}
+                  className={pillClassName(pill.isSelected, pill.activeClassName)}
                 >
                   {pill.label}
                 </motion.button>

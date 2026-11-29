@@ -18,6 +18,8 @@ export type ReiconName =
   | 'search'
   | 'search-x'
   | 'paperclip'
+  | 'pin'
+  | 'maximize-2'
   | 'file'
   | 'file-text'
   | 'image'

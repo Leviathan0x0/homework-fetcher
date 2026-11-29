@@ -198,9 +198,9 @@ export function AppSidebar({
                   />
                   <span className="truncate font-semibold text-xs group-data-[collapsible=icon]:hidden">{user?.displayName || user?.studentId || (isAdmin ? "Administrator" : isTeacher ? "Teacher" : "Student")}</span>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-0 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium group-data-[collapsible=icon]:hidden">
-                  <Reicon name="circle-check" size={14} isFilled />
-                  <span className="-ml-px">{isAdmin ? "Admin" : isTeacher ? "Teacher" : "Active"}</span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium group-data-[collapsible=icon]:hidden">
+                  <Reicon name="circle-check" size={14} isFilled className="-translate-x-0.5" />
+                  <span className="-ml-0.5">{isAdmin ? "Admin" : isTeacher ? "Teacher" : "Active"}</span>
                 </span>
               </div>
               <div

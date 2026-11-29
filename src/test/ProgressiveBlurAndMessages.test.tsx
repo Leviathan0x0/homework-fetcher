@@ -3,6 +3,17 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { ProgressiveBlur } from '../components/ui/progressive-blur';
 import { MessagesView } from '../components/MessagesView';
 
+const { pinHomeworkMock, getSectionMembersMock } = vi.hoisted(() => ({
+  pinHomeworkMock: vi.fn(() => Promise.resolve({ pinnedHomework: null })),
+  getSectionMembersMock: vi.fn(() =>
+    Promise.resolve({
+      members: [
+        { id: 'u-2', studentId: 'STU999', displayName: 'Jiya', section: '9-F' },
+      ],
+    })
+  ),
+}));
+
 vi.mock('../services/api', () => ({
   messagingService: {
     getCachedConversations: () => [
@@ -33,6 +44,23 @@ vi.mock('../services/api', () => ({
           displayName: 'Aarav',
           section: '10-A',
         },
+      },
+      {
+        id: 'conv-3',
+        type: 'section',
+        section: '9-F',
+        muted: false,
+        unreadCount: 0,
+        pinnedHomeworkId: 'hw-1',
+        pinnedHomework: {
+          id: 'hw-1',
+          subject: 'Mathematics',
+          date: 'Nov 29',
+          content: 'Solve chapter 5',
+          attachmentUrl: 'https://example.com/hw.pdf',
+        },
+        lastMessagePreview: 'Group ping',
+        lastMessageAt: new Date().toISOString(),
       },
     ],
     getConversations: () =>
@@ -65,9 +93,28 @@ vi.mock('../services/api', () => ({
             section: '10-A',
           },
         },
+        {
+          id: 'conv-3',
+          type: 'section',
+          section: '9-F',
+          muted: false,
+          unreadCount: 0,
+          pinnedHomeworkId: 'hw-1',
+          pinnedHomework: {
+            id: 'hw-1',
+            subject: 'Mathematics',
+            date: 'Nov 29',
+            content: 'Solve chapter 5',
+            attachmentUrl: 'https://example.com/hw.pdf',
+          },
+          lastMessagePreview: 'Group ping',
+          lastMessageAt: new Date().toISOString(),
+        },
       ]),
     getMessages: () => Promise.resolve([]),
     markAsRead: () => Promise.resolve(),
+    pinHomework: pinHomeworkMock,
+    getSectionMembers: getSectionMembersMock,
   },
   homeworkService: {
     getHomework: () => Promise.resolve({ items: [] }),
@@ -105,6 +152,15 @@ describe('MessagesView UI refinements', () => {
     // Muted conversation row uses BellOff2 crossed bell SVG
     expect(riyaRow?.innerHTML).toContain('M2.53033 1.46967');
 
+    // Open muted conversation (Riya) and check muted indicator next to class
+    fireEvent.click(screen.getByText('Riya'));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Muted')).toBeInTheDocument();
+      const subtitle = screen.getByLabelText('Muted').parentElement;
+      expect(subtitle).toHaveTextContent('10-A');
+      expect(subtitle).toHaveTextContent('•');
+    });
+
     // Open unmuted conversation (Aarav)
     fireEvent.click(screen.getByText('Aarav'));
 
@@ -125,5 +181,34 @@ describe('MessagesView UI refinements', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Conversation options' }));
     const muteButton = screen.getByRole('button', { name: 'Mute' });
     expect(muteButton.innerHTML).toContain('M2.53033 1.46967');
+  });
+
+  it('renders floating pinned homework pill below group header and opens members list when clicking group header', async () => {
+    render(<MessagesView currentStudentId="STU111" userSection="9-F" />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Class 9-F' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Mathematics')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Pinned homework in this chat')).not.toBeInTheDocument();
+    const openPdfLink = screen.getByRole('link', { name: 'Open PDF' });
+    expect(openPdfLink).toHaveAttribute('href', 'https://example.com/hw.pdf');
+    expect(openPdfLink.querySelector('svg')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Unpin homework' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'View Class 9-F members' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: 'Class 9-F' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Message Jiya' })).toBeInTheDocument();
+    });
+
+    const closeMembersBtn = screen.getByRole('button', { name: 'Close classmates list' });
+    expect(closeMembersBtn.className).toContain('-mt-1.5');
+    fireEvent.click(screen.getByRole('button', { name: 'Unpin homework' }));
+    await waitFor(() => {
+      expect(pinHomeworkMock).toHaveBeenCalledWith('conv-3', null);
+    });
   });
 });

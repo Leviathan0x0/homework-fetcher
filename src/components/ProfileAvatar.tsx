@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Reicon } from "./ui/reicon";
 import { AuthenticatedImage } from "./AuthenticatedImage";
 import { cn } from "../utils/cn";
+import { avatarPastel } from "../utils/avatarPastel";
 
 interface ProfileAvatarProps {
   src?: string | null;
@@ -28,10 +29,14 @@ export const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
     setFailed(false);
   }, [src]);
 
+  const pastel = avatarPastel(label);
+
   return (
     <div
       className={cn(
-        "flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-neutral-200 text-xs font-semibold text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200",
+        "flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-semibold",
+        pastel.bg,
+        pastel.text,
         className
       )}
       role="img"

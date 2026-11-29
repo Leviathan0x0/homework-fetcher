@@ -8,7 +8,7 @@
 # `mmss-backend/`) is unaffected.
 [package]
 name = "mmss-vercel"
-version = "0.7.0"
+version = "1.7.1"
 edition = "2021"
 publish = false
 

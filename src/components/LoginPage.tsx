@@ -58,7 +58,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const activeError = localError || errorMessage;
 
   return (
-    <div className="relative h-[100dvh] w-[100dvw] overflow-hidden bg-[#0b0b0c] text-[#f5f2eb]">
+    <div className="fixed inset-0 overflow-hidden bg-[#0b0b0c] text-[#f5f2eb]">
       {/* Keep the school artwork full-bleed, with a quiet overlay for legibility. */}
       <div className="absolute inset-0" aria-hidden>
         <img

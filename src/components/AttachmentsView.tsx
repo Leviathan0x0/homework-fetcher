@@ -8,6 +8,7 @@ import { LoadingSkeleton } from './LoadingSkeleton';
 import { PageHeader } from './PageHeader';
 import { RefreshButton } from './RefreshButton';
 import { SubjectFilterPills } from './SubjectFilterPills';
+import { BlurTransition } from './ui/blur-transition';
 
 interface AttachmentsViewProps {
   homework: HomeworkEntry[];
@@ -68,35 +69,45 @@ export const AttachmentsView: React.FC<AttachmentsViewProps> = ({
         onSelectSubject={setSelectedSubject}
       />
 
-      {isContentLoading ? (
-        <LoadingSkeleton label="Loading attachments…" />
-      ) : visibleEntries.length === 0 ? (
-        activeSubject !== 'All' ? (
-          <EmptyState
-            type="attachments"
-            title={`No ${activeSubject} attachments`}
-            subtitle="Try another subject or clear the filter."
-          />
+      <BlurTransition
+        transitionKey={
+          isContentLoading
+            ? 'attachments-loading'
+            : visibleEntries.length === 0
+              ? `attachments-empty:${activeSubject}`
+              : `attachments-list:${activeSubject}`
+        }
+      >
+        {isContentLoading ? (
+          <LoadingSkeleton label="Loading attachments…" />
+        ) : visibleEntries.length === 0 ? (
+          activeSubject !== 'All' ? (
+            <EmptyState
+              type="attachments"
+              title={`No ${activeSubject} attachments`}
+              subtitle="Try another subject or clear the filter."
+            />
+          ) : (
+            <EmptyState type="attachments" />
+          )
         ) : (
-          <EmptyState type="attachments" />
-        )
-      ) : (
-        <div className="space-y-3 animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
-          {visibleEntries.map((item, idx) => {
-            const entryId = getEntryId(item);
-            return (
-              <HomeworkCard
-                key={item.id || idx}
-                item={item}
-                isCompleted={Boolean(completedMap[entryId]) || item.completed === true}
-                onToggleCompleted={() => onToggleCompleted(entryId)}
-                onUpdateNote={onUpdateNote}
-                onOpenPreview={onOpenPreview}
-              />
-            );
-          })}
-        </div>
-      )}
+          <div className="space-y-3">
+            {visibleEntries.map((item, idx) => {
+              const entryId = getEntryId(item);
+              return (
+                <HomeworkCard
+                  key={item.id || idx}
+                  item={item}
+                  isCompleted={Boolean(completedMap[entryId]) || item.completed === true}
+                  onToggleCompleted={() => onToggleCompleted(entryId)}
+                  onUpdateNote={onUpdateNote}
+                  onOpenPreview={onOpenPreview}
+                />
+              );
+            })}
+          </div>
+        )}
+      </BlurTransition>
     </div>
   );
 };

@@ -10,6 +10,7 @@ import { LoadingSkeleton } from './LoadingSkeleton';
 import { PageHeader } from './PageHeader';
 import { RefreshButton } from './RefreshButton';
 import { LoadMoreButton } from './LoadMoreButton';
+import { BlurTransition } from './ui/blur-transition';
 
 interface CompletedViewProps {
   homework: HomeworkEntry[];
@@ -76,39 +77,49 @@ export const CompletedView: React.FC<CompletedViewProps> = ({
         onSelectSubject={setSelectedSubject}
       />
 
-      {isContentLoading ? (
-        <LoadingSkeleton label="Loading completed homework…" />
-      ) : filteredEntries.length === 0 ? (
-        <EmptyState
-          type="completed"
-          title="No completed homework"
-          subtitle="Check off tasks on your dashboard to see them listed here."
-        />
-      ) : (
-        <div className="space-y-3.5 animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
-          {displayedItems.map((item, index) => {
-            const entryId = getEntryId(item);
-            return (
-              <HomeworkCard
-                key={item.id || index}
-                item={item}
-                isCompleted={true}
-                onToggleCompleted={() => onToggleCompleted(entryId)}
-                onUpdateNote={onUpdateNote}
-                onOpenPreview={onOpenPreview}
-              />
-            );
-          })}
-
-          {/* Pagination / Batch load trigger */}
-          <LoadMoreButton
-            hasMore={hasMore}
-            onLoadMore={loadMore}
-            visibleCount={visibleCount}
-            totalCount={totalCount}
+      <BlurTransition
+        transitionKey={
+          isContentLoading
+            ? 'completed-loading'
+            : filteredEntries.length === 0
+              ? `completed-empty:${activeSubject}`
+              : `completed-list:${activeSubject}`
+        }
+      >
+        {isContentLoading ? (
+          <LoadingSkeleton label="Loading completed homework…" />
+        ) : filteredEntries.length === 0 ? (
+          <EmptyState
+            type="completed"
+            title="No completed homework"
+            subtitle="Check off tasks on your dashboard to see them listed here."
           />
-        </div>
-      )}
+        ) : (
+          <div className="space-y-3.5">
+            {displayedItems.map((item, index) => {
+              const entryId = getEntryId(item);
+              return (
+                <HomeworkCard
+                  key={item.id || index}
+                  item={item}
+                  isCompleted={true}
+                  onToggleCompleted={() => onToggleCompleted(entryId)}
+                  onUpdateNote={onUpdateNote}
+                  onOpenPreview={onOpenPreview}
+                />
+              );
+            })}
+
+            {/* Pagination / Batch load trigger */}
+            <LoadMoreButton
+              hasMore={hasMore}
+              onLoadMore={loadMore}
+              visibleCount={visibleCount}
+              totalCount={totalCount}
+            />
+          </div>
+        )}
+      </BlurTransition>
     </div>
   );
 };

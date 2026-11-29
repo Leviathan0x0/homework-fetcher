@@ -13,6 +13,7 @@ import { PageHeader } from './PageHeader';
 import { RefreshButton } from './RefreshButton';
 import { LoadMoreButton } from './LoadMoreButton';
 import { ScrollToTopButton } from './ScrollToTopButton';
+import { BlurTransition } from './ui/blur-transition';
 
 interface RecentViewProps {
   homework: HomeworkEntry[];
@@ -92,43 +93,53 @@ export const RecentView: React.FC<RecentViewProps> = ({
         onSelectSubject={setSelectedSubject}
       />
 
-      {isContentLoading ? (
-        <LoadingSkeleton label="Loading recent homework…" />
-      ) : grouped.length === 0 ? (
-        <EmptyState type="recent" title="No recent homework" subtitle="There are no homework assignments matching your filter in the last 7 days." />
-      ) : (
-        <div className="space-y-8 animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
-          {grouped.map((group, gIdx) => (
-            <section key={gIdx} className="space-y-3.5">
-              <DateHeader dateStr={group.date} count={group.entries.length} />
-              <div className="space-y-3">
-                {group.entries.map((item, idx) => {
-                  const entryId = getEntryId(item);
-                  return (
-                    <HomeworkCard
-                      key={item.id || idx}
-                      item={item}
-                      isCompleted={Boolean(completedMap[entryId]) || item.completed === true}
-                      onToggleCompleted={() => onToggleCompleted(entryId)}
-                      onUpdateNote={onUpdateNote}
-                      onOpenPreview={onOpenPreview}
-                    />
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+      <BlurTransition
+        transitionKey={
+          isContentLoading
+            ? 'recent-loading'
+            : grouped.length === 0
+              ? `recent-empty:${activeSubject}`
+              : `recent-list:${activeSubject}`
+        }
+      >
+        {isContentLoading ? (
+          <LoadingSkeleton label="Loading recent homework…" />
+        ) : grouped.length === 0 ? (
+          <EmptyState type="recent" title="No recent homework" subtitle="There are no homework assignments matching your filter in the last 7 days." />
+        ) : (
+          <div className="space-y-8">
+            {grouped.map((group, gIdx) => (
+              <section key={gIdx} className="space-y-3.5">
+                <DateHeader dateStr={group.date} count={group.entries.length} />
+                <div className="space-y-3">
+                  {group.entries.map((item, idx) => {
+                    const entryId = getEntryId(item);
+                    return (
+                      <HomeworkCard
+                        key={item.id || idx}
+                        item={item}
+                        isCompleted={Boolean(completedMap[entryId]) || item.completed === true}
+                        onToggleCompleted={() => onToggleCompleted(entryId)}
+                        onUpdateNote={onUpdateNote}
+                        onOpenPreview={onOpenPreview}
+                      />
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
 
-          {/* Pagination / Batch load trigger */}
-          <LoadMoreButton
-            hasMore={hasMore}
-            isLoadingMore={isLoadingMore}
-            onLoadMore={loadMore}
-            visibleCount={visibleCount}
-            totalCount={totalCount}
-          />
-        </div>
-      )}
+            {/* Pagination / Batch load trigger */}
+            <LoadMoreButton
+              hasMore={hasMore}
+              isLoadingMore={isLoadingMore}
+              onLoadMore={loadMore}
+              visibleCount={visibleCount}
+              totalCount={totalCount}
+            />
+          </div>
+        )}
+      </BlurTransition>
       <ScrollToTopButton />
     </div>
   );

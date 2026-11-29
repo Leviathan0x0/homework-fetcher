@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import {
@@ -10,105 +10,67 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { ViewType, ThemeMode } from "../types/homework"
+import { resolveViewNavMeta, type AppRole } from "@/navigation/navConfig"
 import { Reicon } from "@/components/ui/reicon"
 import { AnimatedThemeToggler } from "@/components/ui/animated-theme-toggler"
+import { cn } from "@/lib/utils"
 import { NotificationPopover } from "./NotificationPopover"
 import { PWAInstallPrompt } from "./PWAInstallPrompt"
-
-/**
- * Nav section each view belongs to, plus the page title.
- *
- * The section is what makes the trail a path instead of "Dashboard > page":
- * the sidebar already groups views this way, so the breadcrumb mirrors the
- * navigation the user can see instead of inventing a second hierarchy.
- */
-const VIEW_META: Record<ViewType, { section: string; title: string }> = {
-  today: { section: "Main", title: "Today's homework" },
-  classwork: { section: "Main", title: "Classwork Uploads" },
-  requests: { section: "Main", title: "Requests" },
-  messages: { section: "Main", title: "Messages" },
-  circulars: { section: "School updates", title: "Circulars" },
-  important: { section: "School updates", title: "Important" },
-  calendar: { section: "Planning", title: "Calendar view" },
-  exams: { section: "Planning", title: "Exam Mode" },
-  recent: { section: "Library", title: "Recent homework" },
-  all: { section: "Library", title: "Search" },
-  attachments: { section: "Library", title: "Attachments" },
-  completed: { section: "Library", title: "Completed homework" },
-  leave: { section: "Account", title: "Leave & absence" },
-  settings: { section: "Account", title: "Settings" },
-  developers: { section: "Account", title: "Meet the Developers" },
-  "admin-overview": { section: "Admin console", title: "System Overview" },
-  "admin-students": { section: "Admin console", title: "Students Directory" },
-  "admin-teachers": { section: "Admin console", title: "Teachers and staff" },
-  "admin-moderation": { section: "Admin console", title: "Moderation and mutes" },
-  "admin-alerts": { section: "Admin console", title: "Broadcast alerts" },
-  "admin-reports": { section: "Admin console", title: "Flagged reports queue" },
-  "teacher-overview": { section: "Faculty portal", title: "Teacher dashboard" },
-  "teacher-assignments": { section: "Faculty portal", title: "Assignments" },
-  "teacher-attendance": { section: "Faculty portal", title: "Attendance" },
-  "teacher-duties": { section: "Class management", title: "Duties" },
-  "teacher-announcements": { section: "Class management", title: "Announcements" },
-  "teacher-parents": { section: "Class management", title: "Parent connections" },
-  "teacher-students": { section: "Class management", title: "Student profiles" },
-  "teacher-leave": { section: "Class management", title: "Leave approvals" },
-};
-
-/** Landing view per role, so the root crumb always goes somewhere real. */
-const HOME_BY_ROLE = {
-  admin: { view: "admin-overview" as ViewType, label: "Overview" },
-  teacher: { view: "teacher-overview" as ViewType, label: "Overview" },
-  student: { view: "today" as ViewType, label: "Today" },
-};
-
-/** First view of each nav section, so the middle crumb is clickable too. */
-const SECTION_HOME: Record<string, ViewType> = {
-  Main: "today",
-  "School updates": "circulars",
-  Planning: "calendar",
-  Library: "recent",
-  Account: "settings",
-  "Admin console": "admin-overview",
-  "Faculty portal": "teacher-overview",
-  "Class management": "teacher-duties",
-};
 
 const CRUMB_LINK_CLASS =
   "rounded transition-colors duration-150 cursor-pointer hover:text-neutral-900 dark:hover:text-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400/40 dark:focus-visible:ring-neutral-600/50";
 
+/** Shared frosted glass surface styling for mobile topbar pills (desktop keeps the flat bar). */
+const MOBILE_PILL_SURFACE_CLASS =
+  "max-md:bg-white/75 max-md:dark:bg-[#121215]/75 max-md:backdrop-blur-2xl max-md:backdrop-saturate-180 max-md:border max-md:border-neutral-200/75 max-md:dark:border-white/12 max-md:shadow-[0_8px_24px_-4px_rgba(15,23,42,0.12),inset_0_1px_1px_rgba(255,255,255,0.9)] max-md:dark:shadow-[0_8px_24px_-4px_rgba(0,0,0,0.55),inset_0_1px_1px_rgba(255,255,255,0.16)]";
+
+const MOBILE_PILL_BUTTON_CLASS =
+  "inline-flex size-8 items-center justify-center rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 max-md:rounded-full max-md:hover:bg-neutral-900/5 max-md:dark:hover:bg-white/10 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400/40 dark:focus-visible:ring-neutral-600/50";
+
 export interface Crumb {
   key: string;
   label: string;
-  /** Present only for crumbs that navigate somewhere. */
+  /** Present only for crumbs that navigate to a real parent view. */
   target?: ViewType;
 }
 
 /**
- * Builds the header trail for a view: role home > nav section > page.
+ * Builds a consistent header trail mirroring the sidebar hierarchy:
+ * Sidebar Section > Tab (> optional Sub-page).
  *
- * Ancestors that would point at the page already open are dropped, so the
- * trail never reads "Today > Today" and the home crumb disappears once you are
- * home. The last crumb is always the current page and never links to itself.
+ * Every view in a sidebar section keeps its section heading so the trail never
+ * drops headings on the first item or repeats a portal prefix. Non-page
+ * section headings stay static labels; parent views above an active sub-page
+ * carry navigation targets.
  */
-export function buildCrumbs(activeView: ViewType, role: 'student' | 'teacher' | 'admin'): Crumb[] {
-  const home = HOME_BY_ROLE[role] ?? HOME_BY_ROLE.student;
-  const meta = VIEW_META[activeView] ?? VIEW_META.today;
-  const sectionHome = SECTION_HOME[meta.section];
+export function buildCrumbs(
+  activeView: ViewType,
+  role: AppRole,
+  subPageLabel?: string | null
+): Crumb[] {
+  const meta = resolveViewNavMeta(activeView, role);
+  const trimmedSubPage = subPageLabel?.trim() || null;
 
   const crumbs: Crumb[] = [];
-  if (activeView !== home.view) {
-    crumbs.push({ key: "home", label: home.label, target: home.view });
+
+  if (meta.section) {
+    crumbs.push({ key: "section", label: meta.section });
   }
-  if (sectionHome && sectionHome !== activeView && sectionHome !== home.view) {
-    crumbs.push({ key: "section", label: meta.section, target: sectionHome });
+
+  if (trimmedSubPage) {
+    crumbs.push({ key: "view", label: meta.title, target: activeView });
+    crumbs.push({ key: "current", label: trimmedSubPage });
+  } else {
+    crumbs.push({ key: "current", label: meta.title });
   }
-  crumbs.push({ key: "current", label: meta.title });
+
   return crumbs;
 }
 
 interface SiteHeaderProps {
   activeView: ViewType;
-  role: 'student' | 'teacher' | 'admin';
+  role: AppRole;
+  subPageLabel?: string | null;
   theme: ThemeMode;
   onThemeChange: (theme: "light" | "dark") => void;
   onRefresh: () => void;
@@ -118,11 +80,73 @@ interface SiteHeaderProps {
   showNotifications: boolean;
   onNavigate: (view: string) => void;
   onUnreadCountChange: (count: number) => void;
+  onOpenChangelog?: () => void;
+  hasNewChangelogUpdate?: boolean;
+  chatOpen?: boolean;
+  onChatBack?: () => void;
+  onChatMore?: () => void;
+}
+
+function AnimatedCrumbLabel({
+  label,
+  staggerMs = 0,
+  animateMount = false,
+}: {
+  label: string;
+  staggerMs?: number;
+  animateMount?: boolean;
+}) {
+  const [state, setState] = useState(() => ({
+    current: label,
+    exiting: null as string | null,
+    nonce: animateMount ? 1 : 0,
+  }));
+
+  if (state.current !== label) {
+    setState((prev) => ({
+      current: label,
+      exiting: prev.current,
+      nonce: prev.nonce + 1,
+    }));
+  }
+
+  useEffect(() => {
+    if (!state.exiting) return;
+    const timer = window.setTimeout(() => {
+      setState((prev) => (prev.exiting ? { ...prev, exiting: null } : prev));
+    }, 180 + staggerMs);
+    return () => window.clearTimeout(timer);
+  }, [state.exiting, staggerMs]);
+
+  const animate = state.nonce > 0;
+
+  return (
+    <span className="relative inline-flex h-4 min-w-0 max-w-full items-center leading-none">
+      {state.exiting && (
+        <span
+          key={`exit-${state.nonce}`}
+          aria-hidden="true"
+          style={staggerMs > 0 ? { animationDelay: `${staggerMs}ms` } : undefined}
+          className="breadcrumb-blur-exit pointer-events-none absolute inset-y-0 left-0 inline-flex max-w-full items-center truncate whitespace-nowrap leading-none"
+        >
+          {state.exiting}
+        </span>
+      )}
+      <span
+        key={`enter-${state.nonce}`}
+        style={animate && staggerMs > 0 ? { animationDelay: `${staggerMs}ms` } : undefined}
+        className={cn("inline-flex min-w-0 max-w-full items-center truncate leading-none", animate && "breadcrumb-blur-enter")}
+      >
+        {state.current}
+      </span>
+    </span>
+  );
 }
 
 export function SiteHeader({
   activeView,
   role,
+  subPageLabel,
   theme,
   onThemeChange,
   onOpenSettings,
@@ -130,37 +154,105 @@ export function SiteHeader({
   showNotifications,
   onNavigate,
   onUnreadCountChange,
+  onOpenChangelog,
+  hasNewChangelogUpdate: _hasNewChangelogUpdate = false,
+  chatOpen = false,
+  onChatBack,
+  onChatMore,
 }: SiteHeaderProps) {
   const [hoveredButton, setHoveredButton] = useState<string | null>(null);
+  const [hasMounted, setHasMounted] = useState(false);
 
-  const crumbs = buildCrumbs(activeView, role);
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
+  const crumbs = buildCrumbs(activeView, role, subPageLabel);
 
   return (
-    <header className="flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between gap-2 border-b border-neutral-200/70 dark:border-neutral-800/70 bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-xl px-4 lg:px-6 pt-[env(safe-area-inset-top)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sticky top-0 z-20">
-      <div className="flex items-center gap-2">
-        <SidebarTrigger className="-ml-1 cursor-pointer" />
+    <header
+      className={cn(
+        "sticky top-0 flex shrink-0 items-center justify-between gap-2",
+        // Mobile: no full-width bar; only the floating pills intercept pointers.
+        "max-md:z-30 max-md:pointer-events-none max-md:px-3.5 max-md:pt-[max(0.5rem,env(safe-area-inset-top))] max-md:pb-1 max-md:pl-[max(0.875rem,env(safe-area-inset-left))] max-md:pr-[max(0.875rem,env(safe-area-inset-right))]",
+        // Desktop: keep the full-width topbar with border and backdrop.
+        "md:z-20 md:h-[calc(3.5rem+env(safe-area-inset-top))] md:border-b md:border-neutral-200/70 md:dark:border-neutral-800/70 md:bg-white/80 md:dark:bg-[#09090b]/80 md:backdrop-blur-2xl md:px-4 lg:px-6 md:pt-[env(safe-area-inset-top)] md:pl-[max(1rem,env(safe-area-inset-left))] md:pr-[max(1rem,env(safe-area-inset-right))]"
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        {activeView !== "messages" && (
+          <div className="relative flex h-10 items-center rounded-full p-1 pointer-events-auto md:hidden">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-0 z-0 rounded-full",
+                MOBILE_PILL_SURFACE_CLASS
+              )}
+            />
+            <SidebarTrigger className={cn("relative z-[1]", MOBILE_PILL_BUTTON_CLASS)} />
+          </div>
+        )}
+
+        {chatOpen && onChatBack && (
+          <div className="relative flex h-10 items-center rounded-full p-1 pointer-events-auto md:hidden">
+            <span
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-0 z-0 rounded-full",
+                MOBILE_PILL_SURFACE_CLASS
+              )}
+            />
+            <button
+              type="button"
+              onClick={onChatBack}
+              className={cn("relative z-[1]", MOBILE_PILL_BUTTON_CLASS)}
+              title="Back to conversations"
+              aria-label="Back to conversations"
+            >
+              <Reicon name="arrow-left" size={18} />
+            </button>
+          </div>
+        )}
+
         <div className="hidden min-w-0 items-center gap-2 md:flex">
+          <SidebarTrigger className="-ml-1 cursor-pointer" />
           <Separator orientation="vertical" className="mr-2 h-4" />
           <Breadcrumb className="min-w-0">
             <BreadcrumbList className="min-w-0 flex-nowrap">
               {crumbs.map((crumb, index) => {
                 const isLast = index === crumbs.length - 1;
                 return (
-                  <Fragment key={crumb.key}>
+                  <Fragment key={index}>
                     {index > 0 && <BreadcrumbSeparator />}
                     <BreadcrumbItem className="min-w-0">
-                      {crumb.target && !isLast ? (
+                      {isLast ? (
+                        <BreadcrumbPage className="inline-flex h-4 min-w-0 items-center text-xs leading-none font-semibold">
+                          <AnimatedCrumbLabel
+                            label={crumb.label}
+                            staggerMs={index * 45}
+                            animateMount={hasMounted && isLast}
+                          />
+                        </BreadcrumbPage>
+                      ) : crumb.target ? (
                         <BreadcrumbLink
                           render={<button type="button" />}
                           onClick={() => onNavigate(crumb.target as string)}
-                          className={`${CRUMB_LINK_CLASS} truncate text-xs font-medium text-muted-foreground`}
+                          className={`${CRUMB_LINK_CLASS} inline-flex h-4 min-w-0 items-center text-xs leading-none font-medium text-muted-foreground`}
                         >
-                          {crumb.label}
+                          <AnimatedCrumbLabel
+                            label={crumb.label}
+                            staggerMs={index * 45}
+                            animateMount={false}
+                          />
                         </BreadcrumbLink>
                       ) : (
-                        <BreadcrumbPage className="truncate text-xs font-semibold">
-                          {crumb.label}
-                        </BreadcrumbPage>
+                        <span className="inline-flex h-4 min-w-0 items-center text-xs leading-none font-medium text-muted-foreground/80">
+                          <AnimatedCrumbLabel
+                            label={crumb.label}
+                            staggerMs={index * 45}
+                            animateMount={false}
+                          />
+                        </span>
                       )}
                     </BreadcrumbItem>
                   </Fragment>
@@ -174,33 +266,71 @@ export function SiteHeader({
       <div className="flex items-center gap-2">
         <PWAInstallPrompt variant="button" />
 
-        {showNotifications && (
-          <NotificationPopover
-            role={role}
-            unreadCount={unreadCount}
-            onNavigate={onNavigate}
-            onCountChange={onUnreadCountChange}
+        <div className="relative flex items-center md:gap-2 max-md:pointer-events-auto max-md:h-10 max-md:gap-0.5 max-md:rounded-full max-md:p-1">
+          {/* Keep backdrop-blur on a sibling layer so mobile fixed NotificationPopover isn't trapped inside the pill box. */}
+          <span
+            aria-hidden="true"
+            className={cn(
+              "md:hidden pointer-events-none absolute inset-0 z-0 rounded-full",
+              MOBILE_PILL_SURFACE_CLASS
+            )}
           />
-        )}
 
-        <AnimatedThemeToggler
-          theme={theme === "dark" ? "dark" : "light"}
-          onThemeChange={onThemeChange}
-          className="inline-flex size-8 items-center justify-center rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400/40 dark:focus-visible:ring-neutral-600/50"
-          title="Toggle theme"
-          aria-label="Toggle theme"
-        />
+          {onOpenChangelog && (
+            <button
+              type="button"
+              onClick={onOpenChangelog}
+              className={cn("relative z-[1] gap-1.5 md:w-auto! md:px-2!", MOBILE_PILL_BUTTON_CLASS)}
+              title="What's new"
+              aria-label="What's new"
+            >
+              <Reicon name="sparkles" size={16} />
+              <span className="hidden text-xs font-medium sm:inline">What&apos;s new</span>
+            </button>
+          )}
 
-        <button
-          onClick={onOpenSettings}
-          onMouseEnter={() => setHoveredButton('settings')}
-          onMouseLeave={() => setHoveredButton(null)}
-          className="inline-flex size-8 items-center justify-center rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400/40 dark:focus-visible:ring-neutral-600/50 max-[350px]:hidden"
-          title="Settings"
-          aria-label="Settings"
-        >
-          <Reicon name="settings" size={16} preset="gear" isActive={activeView === "settings" || hoveredButton === 'settings'} />
-        </button>
+          {showNotifications && (
+            <div className="relative z-10">
+              <NotificationPopover
+                role={role}
+                unreadCount={unreadCount}
+                onNavigate={onNavigate}
+                onCountChange={onUnreadCountChange}
+              />
+            </div>
+          )}
+
+          <AnimatedThemeToggler
+            theme={theme === "dark" ? "dark" : "light"}
+            onThemeChange={onThemeChange}
+            className={cn("relative z-[1]", MOBILE_PILL_BUTTON_CLASS)}
+            title="Toggle theme"
+            aria-label="Toggle theme"
+          />
+
+          <button
+            onClick={onOpenSettings}
+            onMouseEnter={() => setHoveredButton('settings')}
+            onMouseLeave={() => setHoveredButton(null)}
+            className={cn("relative z-[1]", MOBILE_PILL_BUTTON_CLASS)}
+            title="Settings"
+            aria-label="Settings"
+          >
+            <Reicon name="settings" size={16} preset="gear" isActive={activeView === "settings" || hoveredButton === 'settings'} />
+          </button>
+
+          {chatOpen && onChatMore && (
+            <button
+              type="button"
+              onClick={onChatMore}
+              className={cn("relative z-[1] md:hidden", MOBILE_PILL_BUTTON_CLASS)}
+              title="Conversation options"
+              aria-label="Conversation options"
+            >
+              <Reicon name="more-horizontal" size={18} />
+            </button>
+          )}
+        </div>
       </div>
     </header>
   );

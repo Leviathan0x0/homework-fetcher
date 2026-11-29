@@ -13,11 +13,14 @@ import { ErrorBanner } from './ErrorBanner';
 import { OfflineBanner } from './OfflineBanner';
 import { setPendingMessageOpen } from '../utils/pendingMessageOpen';
 import { ViewType } from '../types/homework';
+import { SETTINGS_SECTION_TITLES, type AppRole, type SettingsSection } from '@/navigation/navConfig';
 import { SHOW_LEAVE_AND_ABSENCE } from '../utils/features';
 import { readAppPreferences, saveAppPreferences } from '../utils/appPreferences';
+import { fetchChangelog } from '../services/changelogService';
+import type { ChangelogPayload } from '../data/changelog';
+import { hasUnseenChangelogUpdate, setDismissedChangelogSha } from '../utils/changelogStorage';
 import { Ring } from "@/components/loading-ui/ring";
-
-type AppRole = 'student' | 'teacher' | 'admin';
+import { WindowProgressiveBlur } from '@/components/ui/progressive-blur';
 
 // Only the landing view ships in the first bundle. The rest - including the
 // chat client, the charting admin/teacher portals and the file preview - is
@@ -68,6 +71,7 @@ const MobileNavigation = lazy(() => loadMobileNavigation().then((m) => ({ defaul
 const FilePreviewSidebar = lazy(() => import('./FilePreviewSidebar').then((m) => ({ default: m.FilePreviewSidebar })));
 const ReconnectSchoolDialog = lazy(() => import('./ReconnectSchoolDialog').then((m) => ({ default: m.ReconnectSchoolDialog })));
 const DisplayNamePrompt = lazy(() => import('./DisplayNamePrompt').then((m) => ({ default: m.DisplayNamePrompt })));
+const ChangelogPanel = lazy(() => import('./ChangelogPanel').then((m) => ({ default: m.ChangelogPanel })));
 
 /**
  * Screen chunks each role is likely to open, fetched once the browser is idle
@@ -143,6 +147,13 @@ export const AppShell: React.FC = () => {
   const [messagesUnread, setMessagesUnread] = useState(0);
   const [unseenRequestsCount, setUnseenRequestsCount] = useState(0);
   const [isMobileChatOpen, setIsMobileChatOpen] = useState(false);
+  const [changelogPayload, setChangelogPayload] = useState<ChangelogPayload | null>(null);
+  const [isChangelogOpen, setIsChangelogOpen] = useState(false);
+  const [isChangelogLoading, setIsChangelogLoading] = useState(false);
+  const [isChangelogRefreshing, setIsChangelogRefreshing] = useState(false);
+  const [hasNewChangelogUpdate, setHasNewChangelogUpdate] = useState(false);
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);
+  const changelogAutoCheckedRef = useRef(false);
   const viewBeforeSettings = useRef<typeof activeView>('today');
   const activeViewRef = useRef(activeView);
   const handleUserChange = useCallback((updated: UserAccount) => {
@@ -172,6 +183,20 @@ export const AppShell: React.FC = () => {
     'attachments',
     'completed',
   ]).has(activeView);
+  const showMobileScrollBlur =
+    isMobile &&
+    new Set<ViewType>([
+      'today',
+      'circulars',
+      'important',
+      'recent',
+      'all',
+      'attachments',
+      'completed',
+      'exams',
+      'classwork',
+      'requests',
+    ]).has(activeView);
 
   const isViewAllowed = useCallback((view: ViewType) => {
     if (view === 'settings' || view === 'developers') return true;
@@ -204,6 +229,73 @@ export const AppShell: React.FC = () => {
       cancelIdle.forEach((cancel) => cancel());
     };
   }, [isAuthenticated, appRole]);
+
+  useEffect(() => {
+    if (!isAuthenticated || isAuthChecking) {
+      if (!isAuthenticated) {
+        changelogAutoCheckedRef.current = false;
+        setIsChangelogOpen(false);
+      }
+      return;
+    }
+    if (changelogAutoCheckedRef.current) return;
+    changelogAutoCheckedRef.current = true;
+
+    let cancelled = false;
+    setIsChangelogLoading(true);
+    fetchChangelog()
+      .then((payload) => {
+        if (cancelled) return;
+        setChangelogPayload(payload);
+        const unseen = hasUnseenChangelogUpdate(payload.latestSha);
+        setHasNewChangelogUpdate(unseen);
+        if (unseen) {
+          setIsChangelogOpen(true);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsChangelogLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, isAuthChecking]);
+
+  const handleCloseChangelog = useCallback(() => {
+    setIsChangelogOpen(false);
+    setHasNewChangelogUpdate(false);
+    const sha = changelogPayload?.latestSha || changelogPayload?.commits?.[0]?.sha;
+    if (sha) {
+      setDismissedChangelogSha(sha);
+    }
+  }, [changelogPayload]);
+
+  const handleOpenChangelog = useCallback(() => {
+    setIsChangelogOpen(true);
+    if (!changelogPayload) {
+      setIsChangelogLoading(true);
+      fetchChangelog()
+        .then((payload) => {
+          setChangelogPayload(payload);
+        })
+        .catch(() => {})
+        .finally(() => setIsChangelogLoading(false));
+    }
+  }, [changelogPayload]);
+
+  const handleRefreshChangelog = useCallback(() => {
+    if (isChangelogRefreshing) return;
+    setIsChangelogRefreshing(true);
+    fetchChangelog({ force: true })
+      .then((payload) => {
+        setChangelogPayload(payload);
+        setHasNewChangelogUpdate(hasUnseenChangelogUpdate(payload.latestSha));
+      })
+      .catch(() => {})
+      .finally(() => setIsChangelogRefreshing(false));
+  }, [isChangelogRefreshing]);
 
   useEffect(() => {
     const handleActiveConv = (e: Event) => {
@@ -288,18 +380,22 @@ export const AppShell: React.FC = () => {
       if (isAuthenticated && appRole === 'student') fetchHomework(true);
     },
     onViewChange: (view) => {
-      if (isAuthenticated && isViewAllowed(view)) setActiveView(view);
+      if (isAuthenticated && isViewAllowed(view)) {
+        setActiveView(view);
+      }
     },
   });
 
   const handleOpenSettings = () => handleViewChange('settings');
 
   const handleLeaveSettings = useCallback(() => {
-    setActiveView(viewBeforeSettings.current === 'settings' ? 'today' : viewBeforeSettings.current);
-  }, [setActiveView]);
+    setSettingsSection(null);
+    setActiveView(viewBeforeSettings.current === 'settings' ? roleHome : viewBeforeSettings.current);
+  }, [roleHome, setActiveView]);
 
   const handleViewChange = useCallback((view: typeof activeView) => {
     if (!isViewAllowed(view)) {
+      setSettingsSection(null);
       setActiveView(roleHome);
       return;
     }
@@ -311,7 +407,10 @@ export const AppShell: React.FC = () => {
       }).catch(() => {});
     }
     if (view === 'settings') {
+      setSettingsSection(null);
       if (activeView !== 'settings') viewBeforeSettings.current = activeView;
+    } else {
+      setSettingsSection(null);
     }
     // A transition keeps the current screen on display while a not-yet-loaded
     // screen downloads, instead of blanking the page to a spinner.
@@ -415,9 +514,7 @@ export const AppShell: React.FC = () => {
     return (
       <div className="min-h-screen w-full bg-[#f8f8f8] dark:bg-[#09090b] flex flex-col items-center justify-center p-4">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-white flex items-center justify-center p-1 border border-neutral-200/80 dark:border-neutral-800 shadow-2xs overflow-hidden">
-            <img src="/logo.png" alt="MMSS Mohali" className="w-full h-full object-contain" />
-          </div>
+          <img src="/logo.svg" alt="MMSS Mohali" className="w-10 h-10 object-contain" />
           <div className="flex items-center gap-2 text-xs font-medium text-neutral-500 dark:text-neutral-400 mt-2">
             <Ring className="size-3.5 text-neutral-400" />
             <span>Checking your session</span>
@@ -456,6 +553,7 @@ export const AppShell: React.FC = () => {
         <SiteHeader
           activeView={activeView}
           role={appRole}
+          subPageLabel={activeView === 'settings' && settingsSection ? SETTINGS_SECTION_TITLES[settingsSection] : null}
           theme={resolvedTheme}
           onThemeChange={setTheme}
           onRefresh={() => fetchHomework(true)}
@@ -465,14 +563,19 @@ export const AppShell: React.FC = () => {
           showNotifications={appPreferences.inAppNotifications}
           onNavigate={handleNavigate}
           onUnreadCountChange={setUnreadCount}
+          onOpenChangelog={handleOpenChangelog}
+          hasNewChangelogUpdate={hasNewChangelogUpdate}
+          chatOpen={activeView === 'messages' && isMobileChatOpen}
+          onChatBack={() => window.dispatchEvent(new CustomEvent('mobile_chat_back'))}
+          onChatMore={() => window.dispatchEvent(new CustomEvent('mobile_chat_more'))}
         />
 
         <Suspense fallback={<ViewFallback />}>
         <main
           key={activeView}
           className={cn(
-            // CSS enter animation: keeps the motion library off the startup path.
-            "animate-in fade-in-[0.94] max-md:slide-in-from-right-4 duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none",
+            // Fade + blur, no positional shift.
+            "view-swipe-enter motion-reduce:animate-none",
             "flex-1 w-full min-w-0 mx-auto min-h-0 overflow-x-hidden",
             activeView === 'messages'
               ? "relative h-[calc(100dvh-7rem-env(safe-area-inset-top))] md:h-[calc(100dvh-3.5rem-env(safe-area-inset-top))] p-0 max-w-none flex flex-col overflow-hidden"
@@ -649,6 +752,10 @@ export const AppShell: React.FC = () => {
               onInAppNotificationsChange={(inAppNotifications) => updateAppPreferences({ inAppNotifications })}
               onBack={handleLeaveSettings}
               onSecuritySignOut={logout}
+              onOpenChangelog={handleOpenChangelog}
+              hasNewChangelogUpdate={hasNewChangelogUpdate}
+              activeSection={settingsSection}
+              onSectionChange={setSettingsSection}
             />
           )}
 
@@ -661,6 +768,8 @@ export const AppShell: React.FC = () => {
           )}
         </main>
         </Suspense>
+
+        <WindowProgressiveBlur enabled={showMobileScrollBlur} viewKey={activeView} />
 
         {isMobile && !(activeView === 'messages' && isMobileChatOpen) && (
           <Suspense fallback={null}>
@@ -691,6 +800,20 @@ export const AppShell: React.FC = () => {
               fileUrl={previewFileUrl}
               onClose={handleClosePreview}
               originalFilename={previewOriginalFilename}
+            />
+          </Suspense>
+        )}
+
+        {isChangelogOpen && (
+          <Suspense fallback={null}>
+            <ChangelogPanel
+              isOpen={isChangelogOpen}
+              onClose={handleCloseChangelog}
+              payload={changelogPayload}
+              isLoading={isChangelogLoading}
+              isRefreshing={isChangelogRefreshing}
+              hasUnseenUpdate={hasNewChangelogUpdate}
+              onRefresh={handleRefreshChangelog}
             />
           </Suspense>
         )}

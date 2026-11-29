@@ -15,6 +15,9 @@ const TYPE_FILTERS: ReadonlyArray<{ value: SearchTypeFilter; label: string; icon
 export const searchTypeFilterLabel = (value: SearchTypeFilter): string =>
   TYPE_FILTERS.find((f) => f.value === value)?.label ?? 'All';
 
+export const SEARCH_TOOLBAR_CONTROL_CLASS =
+  'h-11 sm:h-10 rounded-xl border shadow-2xs transition-all duration-200 bg-white dark:bg-[#141417] border-neutral-300/80 dark:border-neutral-800 hover:border-neutral-400/70 dark:hover:border-neutral-700 focus-within:border-neutral-400 dark:focus-within:border-neutral-600 focus-within:ring-2 focus-within:ring-neutral-400/15 dark:focus-within:ring-neutral-600/20 focus-within:shadow-xs';
+
 interface SearchBarProps {
   value: string;
   onChange: (val: string) => void;
@@ -51,10 +54,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   return (
     <div
       className={cn(
-        'group/search relative flex-auto flex items-center gap-2 h-11 sm:h-10 pl-3.5 pr-2 rounded-xl border shadow-2xs transition-all duration-200',
-        'bg-white dark:bg-[#141417] border-neutral-300/80 dark:border-neutral-800',
-        'hover:border-neutral-400/70 dark:hover:border-neutral-700',
-        'focus-within:border-neutral-400 dark:focus-within:border-neutral-600 focus-within:ring-2 focus-within:ring-neutral-400/15 dark:focus-within:ring-neutral-600/20 focus-within:shadow-xs'
+        'group/search relative flex-auto flex items-center gap-2.5 pl-3.5 pr-2',
+        SEARCH_TOOLBAR_CONTROL_CLASS
       )}
       onMouseEnter={() => setIsHoveredOrFocused(true)}
       onMouseLeave={() => setIsHoveredOrFocused(false)}
@@ -76,25 +77,25 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           setIsHoveredOrFocused(true);
           setFiltersOpen(false);
         }}
-        placeholder="Search homework, classwork, requests…"
-        className="app-search-input w-full min-w-0 flex-1 h-full bg-transparent border-0 outline-none px-0 text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:ring-0 focus:border-0 [&::-webkit-search-cancel-button]:hidden"
+        placeholder="Search homework, circulars, important, classwork, requests…"
+        className="app-search-input w-full min-w-0 flex-1 h-full bg-transparent border-0 outline-none px-0 py-0 text-sm leading-none text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 focus:ring-0 focus:border-0 [&::-webkit-search-cancel-button]:hidden"
       />
 
       {hasTypeFilter && (
-        <div ref={filterRootRef} className="relative shrink-0">
+        <div ref={filterRootRef} className="relative shrink-0 flex items-center">
           <button
             type="button"
             aria-label={`Search filters${typeFilter !== 'all' ? `: ${activeFilter.label}` : ''}`}
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((o) => !o)}
             className={cn(
-              'flex items-center gap-1.5 h-7 pl-2 pr-2 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer active:scale-95',
+              'inline-flex items-center justify-center gap-1.5 h-7 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer active:scale-95',
               typeFilter !== 'all'
-                ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
-                : 'text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 dark:hover:text-neutral-200'
+                ? 'px-2 bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-2xs'
+                : 'w-7 text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-700 dark:hover:text-neutral-200'
             )}
           >
-            <Reicon name="filter" size={13} />
+            <Reicon name="filter" size={16} />
             {typeFilter !== 'all' && <span className="hidden sm:inline">{activeFilter.label}</span>}
           </button>
 

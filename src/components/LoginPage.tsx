@@ -77,12 +77,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <div className="my-auto w-full max-w-[410px]">
             <div className="mb-8 sm:mb-9">
               <div className="mb-6 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border border-white/20 bg-white p-1 shadow-sm">
-                  <img src="/logo.png" alt="" className="h-full w-full object-contain" />
-                </div>
-                <p className="text-sm font-medium text-[#f5f2eb]/80">
-                  MMSS Mohali
-                </p>
+                <img src="/logo.svg" alt="" className="h-11 w-11 object-contain" />
               </div>
 
               <h1 className="text-[2.5rem] leading-[1.04] text-[#f8f5ee] sm:text-[2.8rem] [font-family:'Fraunces',Georgia,serif]">

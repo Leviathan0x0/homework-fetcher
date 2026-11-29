@@ -2,8 +2,9 @@ import * as React from "react"
 import { mergeProps } from "@base-ui/react/merge-props"
 import { useRender } from "@base-ui/react/use-render"
 
+import { ChevronRight, MoreHorizontal } from "lucide-react"
+
 import { cn } from "@/lib/utils"
-import { Reicon } from "@/components/ui/reicon"
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
   return (
@@ -21,7 +22,7 @@ function BreadcrumbList({ className, ...props }: React.ComponentProps<"ol">) {
     <ol
       data-slot="breadcrumb-list"
       className={cn(
-        "flex flex-wrap items-center gap-1.5 text-sm wrap-break-word text-muted-foreground",
+        "flex flex-wrap items-center gap-1.5 text-xs leading-4 wrap-break-word text-muted-foreground",
         className
       )}
       {...props}
@@ -33,7 +34,7 @@ function BreadcrumbItem({ className, ...props }: React.ComponentProps<"li">) {
   return (
     <li
       data-slot="breadcrumb-item"
-      className={cn("inline-flex items-center gap-1", className)}
+      className={cn("inline-flex h-4 items-center gap-1", className)}
       {...props}
     />
   )
@@ -82,11 +83,14 @@ function BreadcrumbSeparator({
       data-slot="breadcrumb-separator"
       role="presentation"
       aria-hidden="true"
-      className={cn("[&>svg]:size-3.5", className)}
+      className={cn(
+        "inline-flex h-4 shrink-0 items-center justify-center translate-y-[0.5px] text-muted-foreground/65 [&>svg]:size-3",
+        className
+      )}
       {...props}
     >
       {children ?? (
-        <Reicon name="chevron-right" size={14} />
+        <ChevronRight className="shrink-0" strokeWidth={2} />
       )}
     </li>
   )
@@ -107,7 +111,7 @@ function BreadcrumbEllipsis({
       )}
       {...props}
     >
-      <Reicon name="more-horizontal" size={16} />
+      <MoreHorizontal />
       <span className="sr-only">More</span>
     </span>
   )

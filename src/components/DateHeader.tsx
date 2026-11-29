@@ -4,9 +4,16 @@ import { formatRelativeDateHeader } from '../utils/dateUtils';
 interface DateHeaderProps {
   dateStr: string;
   count: number;
+  singularLabel?: string;
+  pluralLabel?: string;
 }
 
-export const DateHeader: React.FC<DateHeaderProps> = ({ dateStr, count }) => {
+export const DateHeader: React.FC<DateHeaderProps> = ({
+  dateStr,
+  count,
+  singularLabel = 'assignment',
+  pluralLabel = 'assignments',
+}) => {
   const formattedTitle = formatRelativeDateHeader(dateStr);
 
   return (
@@ -15,7 +22,7 @@ export const DateHeader: React.FC<DateHeaderProps> = ({ dateStr, count }) => {
         {formattedTitle}
       </h3>
       <span className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500 shrink-0 tabular-nums">
-        {count} {count === 1 ? 'assignment' : 'assignments'}
+        {count} {count === 1 ? singularLabel : pluralLabel}
       </span>
     </div>
   );

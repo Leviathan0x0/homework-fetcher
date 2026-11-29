@@ -31,6 +31,7 @@ const calendarRoutes = require("./server/routes/calendarRoutes");
 const schoolNoticesRoutes = require("./server/routes/schoolNoticesRoutes");
 const adminRoutes = require("./server/routes/adminRoutes");
 const teacherRoutes = require("./server/routes/teacherRoutes");
+const changelogRoutes = require("./server/routes/changelogRoutes");
 const { allowedOrigins, isAllowedOrigin, isSameOriginRequest } = require("./server/config");
 const { isConfigured, MISSING_KEY_MESSAGE } = require("./server/auth/secrets");
 const { ensureDatabaseReady, isRemote, db, schema, ready: dbReady } = require("./server/db/client");
@@ -157,9 +158,8 @@ app.use("/api", rateLimit({ name: "api", windowMs: 60 * 1000, max: 600 }));
 // The schema is created/migrated once per process; API requests wait for it so
 // the first query never races the migrations.
 app.use("/api", (req, res, next) => {
-  // Health must remain reachable when database startup is the failure being
-  // diagnosed; the route below reports that failure without exposing secrets.
-  if (req.path === "/health") return next();
+  // Health and changelog do not depend on database migrations.
+  if (req.path === "/health" || req.path === "/changelog") return next();
   measureRequestTiming("database_ready", () => ensureDatabaseReady()).then(() => next()).catch((err) => {
     console.error("Database unavailable:", err.message);
     res.status(503).json({
@@ -220,6 +220,7 @@ app.use("/api", calendarRoutes);
 app.use("/api", schoolNoticesRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/teacher", teacherRoutes);
+app.use("/api", changelogRoutes);
 
 // Serve built Vite assets from dist/ if present, fallback to public/
 // Vite fingerprints everything under /assets, so those files can be cached

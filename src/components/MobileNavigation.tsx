@@ -187,15 +187,20 @@ export const MobileNavigation: React.FC<MobileNavigationProps> = ({
           radius="capsule"
           interactive
           material="regular"
+          tint={isDark ? '#141418' : '#ffffff'}
           className={cn(
-            'pointer-events-auto flex items-center justify-between gap-1 p-1.5 rounded-full',
-            'bg-white/70 dark:bg-[#121215]/75 backdrop-blur-2xl backdrop-saturate-180',
-            'border border-white/60 dark:border-white/12',
+            'pointer-events-auto relative flex items-center justify-between gap-1 p-1.5 rounded-full',
+            'bg-white/90 dark:bg-[#121215]/92 backdrop-blur-2xl backdrop-saturate-180',
+            'border border-neutral-200/80 dark:border-white/15',
             'shadow-[0_12px_40px_-4px_rgba(15,23,42,0.18),inset_0_1.5px_1px_rgba(255,255,255,0.95),inset_0_-1px_1px_rgba(0,0,0,0.06),0_0_0_1px_rgba(255,255,255,0.3)]',
             'dark:shadow-[0_12px_40px_-4px_rgba(0,0,0,0.65),inset_0_1.5px_1px_rgba(255,255,255,0.22),inset_0_-1px_1px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.06)]',
             'select-none'
           )}
         >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-full bg-white/88 backdrop-blur-2xl backdrop-saturate-180 dark:bg-[#141418]/92"
+          />
           <LayoutGroup id="mobile-floating-dock">
             {items.map((item) => {
               const isActive = activeView === item.id;

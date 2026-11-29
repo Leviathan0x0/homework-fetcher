@@ -1,5 +1,6 @@
 import { SchoolNotice } from '../types/homework';
 import { parseHomeworkDate } from './dateUtils';
+import { getNoticeTag, NOTICE_TAG_META } from './noticeTags';
 
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -27,4 +28,30 @@ export function countRecentSchoolNotices(
   maxAgeDays = RECENT_SCHOOL_NOTICE_MAX_AGE_DAYS
 ): number {
   return notices.filter((notice) => isRecentSchoolNotice(notice.date, today, maxAgeDays)).length;
+}
+
+export function matchesSchoolNoticeQuery(notice: SchoolNotice, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+
+  const tagLabel = NOTICE_TAG_META[getNoticeTag(notice)]?.label;
+  const attachmentNames = (notice.attachments || [])
+    .map((attachment) => attachment?.name)
+    .filter(Boolean);
+
+  const haystack = [
+    notice.title,
+    notice.content,
+    notice.date,
+    notice.type,
+    notice.kind === 'circulars' ? 'circular circulars' : 'important',
+    tagLabel,
+    notice.attachmentName,
+    ...attachmentNames,
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+
+  return haystack.includes(q);
 }

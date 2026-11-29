@@ -15,6 +15,7 @@ import {
 } from '../utils/dateUtils';
 import { cn } from '../utils/cn';
 import { Reicon } from './ui/reicon';
+import { BlurTransition } from './ui/blur-transition';
 
 interface CalendarViewProps {
   homework: HomeworkEntry[];
@@ -325,7 +326,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 ))}
               </div>
 
-              <div className="grid grid-cols-7 gap-1 sm:gap-1.5 [grid-auto-rows:2.75rem] sm:[grid-auto-rows:3rem] xl:[grid-auto-rows:3.125rem]">
+              <div
+                key={`${currentDate.getFullYear()}-${currentDate.getMonth()}`}
+                className="view-swipe-enter motion-reduce:animate-none grid grid-cols-7 gap-1 sm:gap-1.5 [grid-auto-rows:2.75rem] sm:[grid-auto-rows:3rem] xl:[grid-auto-rows:3.125rem]"
+              >
                 {calendarDays.map((dayItem) => (
                   <DayCell
                     key={dayItem.ymd}
@@ -392,7 +396,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
         </div>
 
-        <div ref={detailRef} className="space-y-4">
+        <div
+          key={selectedYmd}
+          ref={detailRef}
+          className="view-swipe-enter motion-reduce:animate-none space-y-4"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200/80 pb-3 dark:border-neutral-800/80">
             <div>
               <p className="text-[11px] font-medium text-neutral-400 dark:text-neutral-500">
@@ -433,31 +441,41 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
           )}
 
-          {isLoading ? (
-            <LoadingSkeleton label="Loading homework for selected day…" />
-          ) : selectedHomework.length > 0 ? (
-            <div className="space-y-3">
-              {selectedHomework.map((item, idx) => {
-                const entryId = getHomeworkEntryId(item);
-                return (
-                  <HomeworkCard
-                    key={item.id || idx}
-                    item={item}
-                    isCompleted={Boolean(completedMap[entryId]) || item.completed === true}
-                    onToggleCompleted={() => onToggleCompleted(entryId)}
-                    onUpdateNote={onUpdateNote}
-                    onOpenPreview={onOpenPreview}
-                  />
-                );
-              })}
-            </div>
-          ) : selectedHolidays.length === 0 ? (
-            <EmptyState
-              type="today"
-              title="Nothing on this day"
-              description="No homework or holidays on this date."
-            />
-          ) : null}
+          <BlurTransition
+            transitionKey={
+              isLoading
+                ? `cal-loading:${selectedYmd}`
+                : selectedHomework.length > 0
+                  ? `cal-hw:${selectedYmd}`
+                  : `cal-empty:${selectedYmd}`
+            }
+          >
+            {isLoading ? (
+              <LoadingSkeleton label="Loading homework for selected day…" />
+            ) : selectedHomework.length > 0 ? (
+              <div className="space-y-3">
+                {selectedHomework.map((item, idx) => {
+                  const entryId = getHomeworkEntryId(item);
+                  return (
+                    <HomeworkCard
+                      key={item.id || idx}
+                      item={item}
+                      isCompleted={Boolean(completedMap[entryId]) || item.completed === true}
+                      onToggleCompleted={() => onToggleCompleted(entryId)}
+                      onUpdateNote={onUpdateNote}
+                      onOpenPreview={onOpenPreview}
+                    />
+                  );
+                })}
+              </div>
+            ) : selectedHolidays.length === 0 ? (
+              <EmptyState
+                type="today"
+                title="Nothing on this day"
+                description="No homework or holidays on this date."
+              />
+            ) : null}
+          </BlurTransition>
         </div>
       </div>
     </div>

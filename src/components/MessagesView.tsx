@@ -16,9 +16,10 @@ import { MarkdownRenderer } from './MarkdownRenderer';
 import { MonitoringNoticeDialog } from './MonitoringNoticeDialog';
 import { AuthenticatedImage } from './AuthenticatedImage';
 import { ProfileAvatar } from './ProfileAvatar';
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { Reicon, Reillustration } from './ui/reicon';
 import { Ring } from "@/components/loading-ui/ring";
+import { ProgressiveBlur, useContainerProgressiveBlur } from './ui/progressive-blur';
+import { BlurTransition } from './ui/blur-transition';
 import {
   clearPendingMessageOpen,
   peekPendingMessageOpen,
@@ -121,7 +122,7 @@ const ConversationRow = React.memo(function ConversationRow({
               {conv.type === 'section' ? classGroupLabel(conv.section) : userLabel(conv.otherUser)}
             </span>
             {conv.muted && (
-              <Reicon name="bell" size={12} className="text-neutral-400 shrink-0 opacity-50" />
+              <Reicon name="bell-off" size={12} className="text-neutral-400 shrink-0 opacity-60" />
             )}
           </div>
           <div className="shrink-0 transition-[margin] duration-200 ease-out group-hover/conv:mr-7 group-focus-within/conv:mr-7 motion-reduce:transition-none">
@@ -187,7 +188,9 @@ const ConversationRow = React.memo(function ConversationRow({
 
 const EMPTY_MESSAGES: Message[] = [];
 const IMAGE_EXT_RE = /\.(jpg|jpeg|png|webp|gif)$/i;
-const CLUSTER_WINDOW_MS = 5 * 60 * 1000;
+const MESSAGE_EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
+const MOBILE_ACTION_CLASS = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] text-neutral-700 transition-colors hover:bg-neutral-100 cursor-pointer disabled:opacity-50 dark:text-white/85 dark:hover:bg-white/10';
+type FlyOrigin = { x: number; y: number };
 
 /** Downloads a protected attachment, falling back to opening it in a tab. */
 async function downloadAttachment(url: string, filename: string) {
@@ -215,6 +218,8 @@ interface MessageRowProps {
   clusteredWithNext: boolean;
   isSectionChat: boolean;
   deleting: boolean;
+  flyOrigin?: FlyOrigin;
+  reducedMotion: boolean;
   onReply: (m: Message) => void;
   onDelete: (id: string) => void;
   onPreview: (media: { url: string; name: string }) => void;
@@ -229,11 +234,46 @@ const MessageRow = React.memo(function MessageRow({
   clusteredWithNext,
   isSectionChat,
   deleting,
+  flyOrigin,
+  reducedMotion,
   onReply,
   onDelete,
   onPreview,
   onMediaReady,
 }: MessageRowProps) {
+  const bubbleRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (reducedMotion) return;
+    const el = bubbleRef.current;
+    if (!el) return;
+    // The parent scrolls to the bottom in its own layout effect; measure on
+    // the next frame so a sent bubble lands where it actually settles.
+    const frame = requestAnimationFrame(() => {
+      const rect = el.getBoundingClientRect();
+      if (flyOrigin) {
+        const dx = flyOrigin.x - (rect.left + rect.width / 2);
+        const dy = flyOrigin.y - (rect.top + rect.height / 2);
+        el.animate(
+          [
+            { opacity: 0.4, transform: `translate(${dx}px, ${dy}px) scale(0.92)` },
+            { opacity: 1, transform: 'translate(0, 0) scale(1)' },
+          ],
+          { duration: 280, easing: MESSAGE_EASE }
+        );
+      } else {
+        el.animate(
+          [
+            { opacity: 0, transform: 'translateY(8px) scale(0.98)' },
+            { opacity: 1, transform: 'translateY(0) scale(1)' },
+          ],
+          { duration: 160, easing: MESSAGE_EASE }
+        );
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [flyOrigin, reducedMotion]);
+
   const isMine = Boolean(m.isMine);
   const isPending = String(m.id).startsWith('temp_');
   const isImage =
@@ -258,7 +298,7 @@ const MessageRow = React.memo(function MessageRow({
       )}
       <div
         className={cn(
-          'flex w-full flex-col',
+          'flex w-full flex-col transition-[margin] duration-200 ease-out motion-reduce:transition-none',
           isMine ? 'items-end' : 'items-start',
           clusteredWithPrev ? 'mt-0.5' : 'mt-2.5'
         )}
@@ -276,8 +316,9 @@ const MessageRow = React.memo(function MessageRow({
           </div>
         )}
         <div
+          ref={bubbleRef}
           className={cn(
-            'max-w-[78%] sm:max-w-[62%] px-3 py-2 text-[13px] leading-relaxed relative group',
+            'max-w-[78%] sm:max-w-[62%] px-3 py-2 text-[13px] leading-relaxed relative group transition-[border-radius,opacity] duration-200 ease-out motion-reduce:transition-none',
             isMine
               ? 'bg-neutral-900 text-neutral-50 dark:bg-[#e8e6e1] dark:text-neutral-900'
               : 'bg-white text-neutral-900 dark:bg-[#1a1a1e] dark:text-neutral-100 border border-neutral-200/80 dark:border-neutral-800',
@@ -286,8 +327,8 @@ const MessageRow = React.memo(function MessageRow({
             !clusteredWithPrev && clusteredWithNext && !isMine && 'rounded-2xl rounded-bl-md',
             clusteredWithPrev && !clusteredWithNext && isMine && 'rounded-2xl rounded-tr-md',
             clusteredWithPrev && !clusteredWithNext && !isMine && 'rounded-2xl rounded-tl-md',
-            clusteredWithPrev && clusteredWithNext && isMine && 'rounded-md rounded-tr-md rounded-br-md',
-            clusteredWithPrev && clusteredWithNext && !isMine && 'rounded-md rounded-tl-md rounded-bl-md',
+            clusteredWithPrev && clusteredWithNext && isMine && 'rounded-xl rounded-tr-md rounded-br-md',
+            clusteredWithPrev && clusteredWithNext && !isMine && 'rounded-xl rounded-tl-md rounded-bl-md',
             isPending && 'opacity-70'
           )}
         >
@@ -476,6 +517,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
   const [muting, setMuting] = useState(false);
   const [askClassBusy, setAskClassBusy] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
+  const [showMobileActions, setShowMobileActions] = useState(false);
   const [sectionMembers, setSectionMembers] = useState<
     Array<{ id: string; studentId: string; displayName?: string | null; profilePictureUrl?: string | null; section?: string | null }>
   >([]);
@@ -487,6 +529,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('active_conv_changed', { detail: activeConvId }));
+    setShowMobileActions(false);
   }, [activeConvId]);
 
   const [previewMedia, setPreviewMedia] = useState<{ url: string; name: string } | null>(null);
@@ -508,8 +551,17 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesScrollRef = useRef<HTMLDivElement>(null);
+  const inboxScrollRef = useRef<HTMLDivElement>(null);
+  const threadActionsRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const sendButtonRef = useRef<HTMLButtonElement>(null);
+  const inboxBlur = useContainerProgressiveBlur(inboxScrollRef, !activeConvId);
+  const threadBlur = useContainerProgressiveBlur(messagesScrollRef, Boolean(activeConvId));
+  // Temp sends keep their React key when the server copy arrives, so the
+  // radius transition for chaining runs instead of remounting the bubble.
+  const messageKeyRef = useRef<Map<string, string>>(new Map());
+  const flyOriginRef = useRef<{ key: string; origin: FlyOrigin } | null>(null);
   const stickToBottomRef = useRef(true);
   const searchTimerRef = useRef<number | null>(null);
   const messagesFpRef = useRef('');
@@ -523,20 +575,52 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
   const searchRequestIdRef = useRef(0);
   activeConvIdRef.current = activeConvId;
 
-  const isMobileDevice = () => {
-    if (typeof window === 'undefined') return false;
-    return ('ontouchstart' in window || navigator.maxTouchPoints > 0) && window.innerWidth < 768;
-  };
+  useEffect(() => {
+    if (!activeConvId) return;
+    // Wait for the thread's composer to mount; preventScroll keeps the chat
+    // pinned to the bottom while the keyboard opens on mobile.
+    const frame = requestAnimationFrame(() =>
+      textareaRef.current?.focus({ preventScroll: true })
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [activeConvId]);
+
+  // The chat's back and options controls live in the shared mobile header pill.
+  useEffect(() => {
+    const onBack = () => setActiveConvId(null);
+    const onMore = () => setShowMobileActions((v) => !v);
+    window.addEventListener('mobile_chat_back', onBack);
+    window.addEventListener('mobile_chat_more', onMore);
+    return () => {
+      window.removeEventListener('mobile_chat_back', onBack);
+      window.removeEventListener('mobile_chat_more', onMore);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showMobileActions) return;
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.('[aria-label="Conversation options"]')) return;
+      if (threadActionsRef.current && !threadActionsRef.current.contains(target)) {
+        setShowMobileActions(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowMobileActions(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showMobileActions]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter') {
-      if (isMobileDevice()) {
-        return;
-      }
-      if (!e.shiftKey) {
-        e.preventDefault();
-        handleSend();
-      }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      void handleSend();
     }
   };
 
@@ -1000,7 +1084,9 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
   // containers, and the layout effect keeps the first paint at the bottom.
   const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
     const el = messagesScrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+    if (el && typeof el.scrollTo === 'function') {
+      el.scrollTo({ top: el.scrollHeight, behavior });
+    }
   }, []);
 
   useLayoutEffect(() => {
@@ -1029,6 +1115,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
   const handleSend = async () => {
     if ((!inputText.trim() && !selectedFile) || !activeConvId || sending) return;
 
+    const sendRect = sendButtonRef.current?.getBoundingClientRect();
     const convId = activeConvId;
     const textCopy = inputText;
     const fileCopy = selectedFile;
@@ -1055,10 +1142,22 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
       fileCopy ? `[Attachment] ${fileCopy.name}` : ''
     );
     const tempId = `temp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    messageKeyRef.current.set(tempId, tempId);
+    flyOriginRef.current = sendRect
+      ? {
+          key: tempId,
+          origin: {
+            x: sendRect.left + sendRect.width / 2,
+            y: sendRect.top + sendRect.height / 2,
+          },
+        }
+      : null;
     const optimistic: Message = {
       id: tempId,
       conversationId: convId,
-      senderId: 'local',
+      // Section chats cluster on senderId; use the real one so the optimistic
+      // bubble chains immediately instead of only after the server replies.
+      senderId: messages.find((m) => m.isMine && !String(m.id).startsWith('temp_'))?.senderId || 'local',
       content: contentForSend,
       displayContent: bodyText,
       requestRef: requestCopy
@@ -1129,6 +1228,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
         URL.revokeObjectURL(optimistic.attachmentUrl);
       }
       if (activeConvIdRef.current === convId) {
+        messageKeyRef.current.set(sentMessage.id, tempId);
         setMessages((prev) => {
           const withoutTemp = prev.filter((m) => m.id !== tempId);
           if (withoutTemp.some((m) => m.id === sentMessage.id)) return withoutTemp;
@@ -1531,7 +1631,6 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
         const prev = visibleMessages[idx - 1];
         const next = visibleMessages[idx + 1];
         const isMine = Boolean(m.isMine);
-        const createdAt = new Date(m.createdAt).getTime();
         const sameSenderAs = (other?: Message) =>
           Boolean(
             other &&
@@ -1540,14 +1639,8 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
           );
         return {
           showDay: !prev || !sameCalendarDay(prev.createdAt, m.createdAt),
-          clusteredWithPrev:
-            sameSenderAs(prev) &&
-            sameCalendarDay(prev!.createdAt, m.createdAt) &&
-            createdAt - new Date(prev!.createdAt).getTime() < CLUSTER_WINDOW_MS,
-          clusteredWithNext:
-            sameSenderAs(next) &&
-            sameCalendarDay(next!.createdAt, m.createdAt) &&
-            new Date(next!.createdAt).getTime() - createdAt < CLUSTER_WINDOW_MS,
+          clusteredWithPrev: sameSenderAs(prev) && sameCalendarDay(prev!.createdAt, m.createdAt),
+          clusteredWithNext: sameSenderAs(next) && sameCalendarDay(next!.createdAt, m.createdAt),
         };
       }),
     [visibleMessages, isSectionChat]
@@ -1610,332 +1703,382 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {searching ? (
-          <div className="flex items-center justify-center py-10">
-            <Ring className="size-4 text-neutral-400" />
-          </div>
-        ) : searchQuery.trim() ? (
-          searchResults.length > 0 ? (
-            searchResults.map((u) => (
-              <button
-                key={u.id || `prov-${u.studentId}`}
-                onClick={() => handleInitiateChat(u)}
-                className="w-full text-left px-4 py-3 flex items-center gap-3 cursor-pointer hover:bg-neutral-200/50 dark:hover:bg-white/[0.03] transition-colors"
-              >
-                <ProfileAvatar
-                  src={u.profilePictureUrl}
-                  name={u.displayName || 'Student'}
-                  className="size-10 text-[13px]"
-                />
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-medium text-neutral-900 dark:text-neutral-100 truncate">
-                    {u.displayName || 'Student'}
+      <div className="relative flex-1 min-h-0 flex flex-col">
+        <ProgressiveBlur
+          position="top"
+          visible={inboxBlur.showTop}
+          tintClassName="bg-gradient-to-b from-[#f7f7f8]/80 via-[#f7f7f8]/30 to-transparent dark:from-[#0c0c0e]/85 dark:via-[#0c0c0e]/35 dark:to-transparent"
+          className="md:hidden absolute inset-x-0 top-0 z-10 h-10"
+        />
+        <div ref={inboxScrollRef} className="flex-1 overflow-y-auto">
+          <BlurTransition
+            transitionKey={
+              searching
+                ? 'searching'
+                : searchQuery.trim()
+                  ? `search:${searchQuery.trim()}`
+                  : conversations.length === 0
+                    ? isLoading
+                      ? 'inbox-loading'
+                      : 'inbox-empty'
+                    : 'inbox-list'
+            }
+          >
+            {searching ? (
+              <div className="flex items-center justify-center py-10">
+                <Ring className="size-4 text-neutral-400" />
+              </div>
+            ) : searchQuery.trim() ? (
+              searchResults.length > 0 ? (
+                searchResults.map((u) => (
+                  <button
+                    key={u.id || `prov-${u.studentId}`}
+                    onClick={() => handleInitiateChat(u)}
+                    className="w-full text-left px-4 py-3 flex items-center gap-3 cursor-pointer hover:bg-neutral-200/50 dark:hover:bg-white/[0.03] transition-colors"
+                  >
+                    <ProfileAvatar
+                      src={u.profilePictureUrl}
+                      name={u.displayName || 'Student'}
+                      className="size-10 text-[13px]"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-medium text-neutral-900 dark:text-neutral-100 truncate">
+                        {u.displayName || 'Student'}
+                      </p>
+                      <p className="text-[11px] text-neutral-500 truncate mt-0.5">
+                        {u.provisional
+                          ? 'Not on the app yet - message by student ID'
+                          : 'Start a conversation'}
+                        {!u.provisional && u.section ? ` · ${u.section}` : ''}
+                      </p>
+                    </div>
+                  </button>
+                ))
+              ) : (
+                <p className="px-4 py-10 text-center text-[12px] text-neutral-400">
+                  No match - type their full student ID to message them anyway.
+                </p>
+              )
+            ) : conversations.length === 0 ? (
+              isLoading ? (
+                <div className="flex items-center justify-center py-10">
+                  <Ring className="size-4 text-neutral-400" />
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+                  <div className="mb-3">
+                    <Reillustration
+                      name={
+                        currentStudentId === 'admin_mmss'
+                          ? 'messages-empty-admin'
+                          : userSection === 'Staff'
+                            ? 'messages-empty-teacher'
+                            : 'messages-empty-student'
+                      }
+                      size="sm"
+                    />
+                  </div>
+                  <p className="text-[13px] font-semibold text-neutral-900 dark:text-neutral-100">
+                    {loadError ? 'Couldn’t load chats' : 'No conversations yet'}
                   </p>
-                  <p className="text-[11px] text-neutral-500 truncate mt-0.5">
-                    {u.provisional
-                      ? 'Not on the app yet - message by student ID'
-                      : 'Start a conversation'}
-                    {!u.provisional && u.section ? ` · ${u.section}` : ''}
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 max-w-[16rem] leading-relaxed">
+                    {loadError || 'Search a student ID or name above to start a conversation.'}
                   </p>
                 </div>
-              </button>
-            ))
-          ) : (
-            <p className="px-4 py-10 text-center text-[12px] text-neutral-400">
-              No match - type their full student ID to message them anyway.
-            </p>
-          )
-        ) : conversations.length === 0 ? (
-          isLoading ? (
-            <div className="flex items-center justify-center py-10">
-              <Ring className="size-4 text-neutral-400" />
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-              <div className="mb-3">
-                <Reillustration
-                  name={
-                    currentStudentId === 'admin_mmss'
-                      ? 'messages-empty-admin'
-                      : userSection === 'Staff'
-                        ? 'messages-empty-teacher'
-                        : 'messages-empty-student'
-                  }
-                  size="sm"
+              )
+            ) : (
+              conversations.map((conv) => (
+                <ConversationRow
+                  key={conv.id}
+                  conv={conv}
+                  active={activeConvId === conv.id}
+                  deleting={deletingConvId === conv.id}
+                  onOpen={handleOpenConversation}
+                  onDelete={handleDeleteConversation}
                 />
-              </div>
-              <p className="text-[13px] font-semibold text-neutral-900 dark:text-neutral-100">
-                {loadError ? 'Couldn’t load chats' : 'No conversations yet'}
-              </p>
-              <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1 max-w-[16rem] leading-relaxed">
-                {loadError || 'Search a student ID or name above to start a conversation.'}
-              </p>
-            </div>
-          )
-        ) : (
-          conversations.map((conv) => (
-            <ConversationRow
-              key={conv.id}
-              conv={conv}
-              active={activeConvId === conv.id}
-              deleting={deletingConvId === conv.id}
-              onOpen={handleOpenConversation}
-              onDelete={handleDeleteConversation}
-            />
-          ))
-        )}
+              ))
+            )}
+          </BlurTransition>
+        </div>
+        <ProgressiveBlur
+          position="bottom"
+          visible={inboxBlur.showBottom}
+          tintClassName="bg-gradient-to-t from-[#f7f7f8]/80 via-[#f7f7f8]/30 to-transparent dark:from-[#0c0c0e]/85 dark:via-[#0c0c0e]/35 dark:to-transparent"
+          className="md:hidden absolute inset-x-0 bottom-0 z-10 h-14"
+        />
       </div>
     </div>
   );
 
   const threadContent = (
     <div className="h-full flex flex-col bg-[#fafafa] dark:bg-[#09090b] relative">
-      <div className="flex items-center justify-between px-3 sm:px-4 py-2.5 border-b border-neutral-200/70 dark:border-neutral-800/70 shrink-0 bg-[#fafafa]/90 dark:bg-[#09090b]/90 backdrop-blur-sm z-10">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            onClick={() => setActiveConvId(null)}
-            className="md:hidden p-1.5 -ml-1 rounded-md text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-200/60 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
-          >
-            <Reicon name="arrow-left" size={16} preset="lift" className="w-4 h-4" />
-          </button>
-          {activeConv?.type === 'section' ? (
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-neutral-800 dark:bg-neutral-800 dark:text-neutral-100">
-              <Reicon name="users" size={16} />
-            </div>
-          ) : (
-            <ProfileAvatar
-              src={activeConv?.otherUser?.profilePictureUrl}
-              name={otherName}
-              className="size-8 text-[12px]"
-            />
-          )}
-          <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-neutral-900 dark:text-neutral-50 truncate leading-tight">
-              {otherName}
-            </p>
-            {otherSection && (
-              <p className="text-[11px] text-neutral-500 truncate leading-tight mt-0.5">{otherSection}</p>
+      <div className="relative flex-1 min-h-0 flex flex-col">
+        <ProgressiveBlur
+          position="top"
+          visible={true}
+          variant="soft"
+          tintClassName="bg-gradient-to-b from-[#fafafa]/55 via-[#fafafa]/15 to-transparent dark:from-[#09090b]/60 dark:via-[#09090b]/15 dark:to-transparent"
+          className="absolute inset-x-0 top-0 z-10 h-16 sm:h-20"
+        />
+
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-1.5 sm:pt-2">
+          <div className="pointer-events-auto flex flex-col items-center">
+            {activeConv?.type === 'section' ? (
+              <div className="flex size-12 sm:size-13 items-center justify-center rounded-full bg-neutral-200 text-neutral-800 ring-2 ring-white/80 shadow-sm dark:bg-neutral-700 dark:text-white dark:ring-white/10">
+                <Reicon name="users" size={20} />
+              </div>
+            ) : (
+              <ProfileAvatar
+                src={activeConv?.otherUser?.profilePictureUrl}
+                name={otherName}
+                className="size-12 sm:size-13 text-[17px] ring-2 ring-white/80 shadow-sm dark:ring-white/10"
+              />
             )}
-            {activeConv?.type === 'section' && (
+            <div className="relative z-10 -mt-2.5 rounded-full bg-white/95 px-3 py-0.5 text-[12.5px] font-semibold text-neutral-900 shadow-sm ring-1 ring-neutral-200/80 backdrop-blur-md dark:bg-[#141417]/85 dark:text-white dark:ring-white/10">
+              {otherName}
+            </div>
+            {otherSection && (
+              <span className="mt-0.5 rounded-full bg-[#fafafa]/80 px-2 py-px text-[10px] text-neutral-500 backdrop-blur-xs dark:bg-[#09090b]/70 dark:text-neutral-400">
+                {otherSection}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div
+          ref={threadActionsRef}
+          className="pointer-events-none absolute right-3 top-1.5 z-30 flex flex-col items-end md:right-4 md:top-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => setShowMobileActions((v) => !v)}
+            title="Conversation options"
+            aria-label="Conversation options"
+            aria-expanded={showMobileActions}
+            className="pointer-events-auto hidden md:inline-flex size-9 items-center justify-center rounded-full border border-neutral-200/80 bg-white/85 text-neutral-600 shadow-sm backdrop-blur-xl transition-colors hover:bg-white hover:text-neutral-900 dark:border-white/12 dark:bg-[#141417]/85 dark:text-neutral-300 dark:hover:bg-[#1a1a1e] dark:hover:text-white cursor-pointer"
+          >
+            <Reicon name="more-horizontal" size={18} />
+          </button>
+
+          {showMobileActions && (
+            <div className="pointer-events-auto mt-1.5 w-48 rounded-2xl border border-neutral-200 bg-white/95 p-1.5 shadow-xl backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-150 dark:border-white/10 dark:bg-[#141417]/95">
               <button
                 type="button"
-                onClick={openMembersPanel}
-                className="text-[11px] text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200 truncate leading-tight mt-0.5 cursor-pointer"
+                disabled={!activeConvId || pinning}
+                onClick={() => {
+                  setShowMobileActions(false);
+                  if (activeConv?.pinnedHomeworkId) handlePinHomework(null);
+                  else openPinPicker();
+                }}
+                className={MOBILE_ACTION_CLASS}
               >
-                {(activeConv.memberCount || sectionMembers.length || 0) > 0
-                  ? `${activeConv.memberCount || sectionMembers.length} classmates · view names`
-                  : 'View classmates'}
+                <Reicon name="paperclip" size={15} />
+                {activeConv?.pinnedHomeworkId ? 'Unpin homework' : 'Pin homework'}
               </button>
-            )}
-            {activeConv?.muted && (
-              <p className="text-[11px] text-neutral-400 truncate leading-tight mt-0.5 flex items-center gap-1">
-                <Reicon name="bell" size={12} className="opacity-50" /> Muted
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-0.5 shrink-0">
-          <Tooltip>
-            <TooltipTrigger
-              render={(
+              {activeConv?.type === 'section' && (
                 <button
+                  type="button"
                   onClick={() => {
-                    if (activeConv?.pinnedHomeworkId) {
-                      handlePinHomework(null);
-                    } else {
-                      openPinPicker();
-                    }
+                    setShowMobileActions(false);
+                    openMembersPanel();
                   }}
-                  disabled={!activeConvId || pinning}
-                  title={activeConv?.pinnedHomeworkId ? 'Unpin homework from this chat' : 'Pin homework to this chat'}
-                  aria-label={activeConv?.pinnedHomeworkId ? 'Unpin homework from this chat' : 'Pin homework to this chat'}
-                  className={cn(
-                    'p-1.5 rounded-md transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400/50',
-                    activeConv?.pinnedHomeworkId
-                      ? 'text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40'
-                      : 'text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
-                  )}
+                  className={MOBILE_ACTION_CLASS}
                 >
-                  {pinning ? <Ring className="size-3.5" /> : <Reicon name="paperclip" size={14} />}
+                  <Reicon name="users" size={15} /> View classmates
                 </button>
               )}
-            />
-            <TooltipContent side="bottom">
-              {activeConv?.pinnedHomeworkId ? 'Unpin homework from this chat' : 'Pin homework to this chat.'}
-            </TooltipContent>
-          </Tooltip>
-          <button
-            onClick={handleToggleMute}
-            disabled={!activeConvId || muting}
-            title={activeConv?.muted ? 'Unmute notifications' : 'Mute notifications'}
-            aria-label={activeConv?.muted ? 'Unmute' : 'Mute'}
-            className="p-1.5 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {muting ? (
-              <Ring className="size-3.5" />
-            ) : activeConv?.muted ? (
-              <Reicon name="bell" size={14} className="opacity-50" />
-            ) : (
-              <Reicon name="bell" size={14} />
-            )}
-          </button>
-          <button
-            onClick={handleReportConversation}
-            disabled={!activeConvId || reportingConv}
-            title="Report this chat"
-            aria-label="Report this chat"
-            className="p-1.5 rounded-md text-neutral-400 hover:text-amber-700 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {reportingConv ? <Ring className="size-4" /> : <Reicon name="flag" size={14} />}
-          </button>
-          <button
-            onClick={() => activeConvId && handleDeleteConversation(activeConvId)}
-            disabled={!activeConvId || deletingConvId === activeConvId}
-            title={activeConv?.type === 'section' ? `Leave ${otherName}` : 'Delete conversation'}
-            aria-label={activeConv?.type === 'section' ? `Leave ${otherName}` : 'Delete conversation'}
-            className="p-1.5 rounded-md text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-          >
-            {deletingConvId === activeConvId ? (
-              <Ring className="size-4" />
-            ) : activeConv?.type === 'section' ? (
-              <Reicon name="logout" size={14} />
-            ) : (
-              <Reicon name="trash-2" size={14} />
-            )}
-          </button>
-        </div>
-      </div>
-
-      {activeConv?.pinnedHomework && (
-        <div className="mx-3 mt-2 mb-0 flex items-start gap-2.5 rounded-xl border border-amber-200/70 dark:border-amber-900/40 bg-amber-50/90 dark:bg-amber-950/30 px-3 py-2.5 shrink-0" role="status">
-          <Reicon name="paperclip" size={14} className="text-amber-700 dark:text-amber-400 mt-0.5 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80 mb-0.5">
-              Pinned homework in this chat
-            </p>
-            <p className="text-[12px] font-semibold text-amber-950 dark:text-amber-100 truncate">
-              {activeConv.pinnedHomework.subject}
-              {activeConv.pinnedHomework.date ? (
-                <span className="font-normal text-amber-800/70 dark:text-amber-300/70">
-                  {' '}
-                  · {activeConv.pinnedHomework.date}
-                </span>
-              ) : null}
-            </p>
-            {activeConv.pinnedHomework.content && (
-              <p className="text-[11px] text-amber-900/70 dark:text-amber-200/60 line-clamp-2 mt-0.5">
-                {activeConv.pinnedHomework.content}
-              </p>
-            )}
-            {activeConv.pinnedHomework.attachmentUrl && (
-              <a
-                href={activeConv.pinnedHomework.attachmentUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-300 hover:underline"
+              <button
+                type="button"
+                disabled={!activeConvId || muting}
+                onClick={() => {
+                  setShowMobileActions(false);
+                  void handleToggleMute();
+                }}
+                className={MOBILE_ACTION_CLASS}
               >
-                <Reicon name="file-text" size={12} className="w-3 h-3" />
-                Open PDF
-                <Reicon name="download" size={12} className="w-3 h-3" />
-              </a>
-            )}
-          </div>
-          <button
-            onClick={() => handlePinHomework(null)}
-            disabled={pinning}
-            className="p-1 rounded-md text-amber-700/70 dark:text-amber-400/70 hover:text-amber-900 dark:hover:text-amber-200 cursor-pointer shrink-0"
-            title="Unpin"
-            aria-label="Unpin homework"
-          >
-            <Reicon name="x" size={14} />
-          </button>
-        </div>
-      )}
-
-      <div
-        ref={messagesScrollRef}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
-          stickToBottomRef.current = distance < 80;
-          setShowScrollBottom(distance > 120);
-        }}
-        className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 relative"
-      >
-        {visibleMessagesLoading && visibleMessages.length === 0 ? (
-          <div className="space-y-3 py-8" aria-busy="true" aria-label={`Loading messages for ${otherName}`}>
-            <div className="h-9 w-2/5 rounded-2xl bg-neutral-200/70 dark:bg-neutral-800/70 animate-pulse" />
-            <div className="ml-auto h-12 w-3/5 rounded-2xl bg-neutral-200/70 dark:bg-neutral-800/70 animate-pulse" />
-            <div className="h-16 w-1/2 rounded-2xl bg-neutral-200/70 dark:bg-neutral-800/70 animate-pulse" />
-          </div>
-        ) : visibleMessages.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
-            <div className="mb-4">
-              <Reillustration
-                name={
-                  currentStudentId === 'admin_mmss'
-                    ? 'messages-empty-admin'
-                    : userSection === 'Staff'
-                      ? 'messages-empty-teacher'
-                      : 'messages-empty-student'
-                }
-                size={110}
-              />
+                <Reicon name={activeConv?.muted ? 'bell' : 'bell-off'} size={15} />
+                {activeConv?.muted ? 'Unmute' : 'Mute'}
+              </button>
+              <button
+                type="button"
+                disabled={!activeConvId || reportingConv}
+                onClick={() => {
+                  setShowMobileActions(false);
+                  void handleReportConversation();
+                }}
+                className={MOBILE_ACTION_CLASS}
+              >
+                <Reicon name="flag" size={15} /> Report chat
+              </button>
+              <button
+                type="button"
+                disabled={!activeConvId || deletingConvId === activeConvId}
+                onClick={() => {
+                  setShowMobileActions(false);
+                  void handleDeleteConversation(activeConvId!);
+                }}
+                className={cn(MOBILE_ACTION_CLASS, 'text-rose-600 dark:text-rose-300')}
+              >
+                <Reicon name={activeConv?.type === 'section' ? 'logout' : 'trash-2'} size={15} />
+                {activeConv?.type === 'section' ? 'Leave class' : 'Delete chat'}
+              </button>
             </div>
-            <p className="text-[13px] font-medium text-neutral-600 dark:text-neutral-300">Say hello</p>
-            <p className="text-[12px] text-neutral-400 mt-1.5 max-w-[16rem] leading-relaxed">
-              Share homework notes, a PDF, or a photo when it helps.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {visibleMessages.map((m, idx) => {
-              const meta = rowMeta[idx];
-              return (
-                <MessageRow
-                  key={m.id}
-                  m={m}
-                  showDay={meta.showDay}
-                  clusteredWithPrev={meta.clusteredWithPrev}
-                  clusteredWithNext={meta.clusteredWithNext}
-                  isSectionChat={isSectionChat}
-                  deleting={deletingMessageId === m.id}
-                  onReply={setReplyingTo}
-                  onDelete={handleDeleteMessage}
-                  onPreview={setPreviewMedia}
-                  onMediaReady={handleMediaReady}
-                />
-              );
-            })}
-          </div>
-        )}
-        <div ref={messagesEndRef} />
+          )}
+        </div>
 
-        {showScrollBottom && (
-          <button
-            onClick={() => {
-              stickToBottomRef.current = true;
-              scrollToBottom('smooth');
-            }}
-            aria-label="Scroll to bottom"
-            className="sticky bottom-2 left-full -translate-x-10 z-30 p-2 rounded-full bg-white dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 border border-neutral-200 dark:border-neutral-700 shadow-sm hover:text-neutral-900 dark:hover:text-white cursor-pointer"
-          >
-            <Reicon name="arrow-down" size={16} />
-          </button>
+        {activeConv?.pinnedHomework && (
+          <div className="relative z-10 mx-3 mt-[4.75rem] sm:mt-[5.25rem] mb-0 flex items-start gap-2.5 rounded-xl border border-amber-200/70 dark:border-amber-900/40 bg-amber-50/90 dark:bg-amber-950/30 px-3 py-2.5 shrink-0" role="status">
+            <Reicon name="paperclip" size={14} className="text-amber-700 dark:text-amber-400 mt-0.5 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80 mb-0.5">
+                Pinned homework in this chat
+              </p>
+              <p className="text-[12px] font-semibold text-amber-950 dark:text-amber-100 truncate">
+                {activeConv.pinnedHomework.subject}
+                {activeConv.pinnedHomework.date ? (
+                  <span className="font-normal text-amber-800/70 dark:text-amber-300/70">
+                    {' '}
+                    · {activeConv.pinnedHomework.date}
+                  </span>
+                ) : null}
+              </p>
+              {activeConv.pinnedHomework.content && (
+                <p className="text-[11px] text-amber-900/70 dark:text-amber-200/60 line-clamp-2 mt-0.5">
+                  {activeConv.pinnedHomework.content}
+                </p>
+              )}
+              {activeConv.pinnedHomework.attachmentUrl && (
+                <a
+                  href={activeConv.pinnedHomework.attachmentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-300 hover:underline"
+                >
+                  <Reicon name="file-text" size={12} className="w-3 h-3" />
+                  Open PDF
+                  <Reicon name="download" size={12} className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+            <button
+              onClick={() => handlePinHomework(null)}
+              disabled={pinning}
+              className="p-1 rounded-md text-amber-700/70 dark:text-amber-400/70 hover:text-amber-900 dark:hover:text-amber-200 cursor-pointer shrink-0"
+              title="Unpin"
+              aria-label="Unpin homework"
+            >
+              <Reicon name="x" size={14} />
+            </button>
+          </div>
         )}
+
+        <div
+          ref={messagesScrollRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+            stickToBottomRef.current = distance < 80;
+            setShowScrollBottom(distance > 120);
+          }}
+          className={cn(
+            'flex-1 overflow-y-auto px-3 sm:px-5 pb-4 relative',
+            activeConv?.pinnedHomework ? 'pt-3' : 'pt-[4.75rem] sm:pt-[5.25rem]'
+          )}
+        >
+          <BlurTransition
+            transitionKey={
+              visibleMessagesLoading && visibleMessages.length === 0
+                ? `loading:${activeConvId}`
+                : visibleMessages.length === 0
+                  ? `empty:${activeConvId}`
+                  : `ready:${activeConvId}`
+            }
+          >
+            {visibleMessagesLoading && visibleMessages.length === 0 ? (
+              <div className="space-y-3 py-8" aria-busy="true" aria-label={`Loading messages for ${otherName}`}>
+                <div className="h-9 w-2/5 rounded-2xl bg-neutral-200/70 dark:bg-neutral-800/70 animate-pulse" />
+                <div className="ml-auto h-12 w-3/5 rounded-2xl bg-neutral-200/70 dark:bg-neutral-800/70 animate-pulse" />
+                <div className="h-16 w-1/2 rounded-2xl bg-neutral-200/70 dark:bg-neutral-800/70 animate-pulse" />
+              </div>
+            ) : visibleMessages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
+                <div className="mb-4">
+                  <Reillustration
+                    name={
+                      currentStudentId === 'admin_mmss'
+                        ? 'messages-empty-admin'
+                        : userSection === 'Staff'
+                          ? 'messages-empty-teacher'
+                          : 'messages-empty-student'
+                    }
+                    size={110}
+                  />
+                </div>
+                <p className="text-[13px] font-medium text-neutral-600 dark:text-neutral-300">Say hello</p>
+                <p className="text-[12px] text-neutral-400 mt-1.5 max-w-[16rem] leading-relaxed">
+                  Share homework notes, a PDF, or a photo when it helps.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {visibleMessages.map((m, idx) => {
+                  const meta = rowMeta[idx];
+                  const fly = flyOriginRef.current;
+                  const rowKey = messageKeyRef.current.get(m.id) ?? m.id;
+                  return (
+                    <MessageRow
+                      key={rowKey}
+                      m={m}
+                      showDay={meta.showDay}
+                      clusteredWithPrev={meta.clusteredWithPrev}
+                      clusteredWithNext={meta.clusteredWithNext}
+                      isSectionChat={isSectionChat}
+                      deleting={deletingMessageId === m.id}
+                      flyOrigin={fly?.key === rowKey ? fly.origin : undefined}
+                      reducedMotion={Boolean(prefersReducedMotion)}
+                      onReply={setReplyingTo}
+                      onDelete={handleDeleteMessage}
+                      onPreview={setPreviewMedia}
+                      onMediaReady={handleMediaReady}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </BlurTransition>
+          <div ref={messagesEndRef} />
+
+          {showScrollBottom && (
+            <button
+              onClick={() => {
+                stickToBottomRef.current = true;
+                scrollToBottom('smooth');
+              }}
+              aria-label="Scroll to bottom"
+              className="sticky bottom-2 left-full -translate-x-10 z-30 p-2 rounded-full bg-white dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 border border-neutral-200 dark:border-neutral-700 shadow-sm hover:text-neutral-900 dark:hover:text-white cursor-pointer"
+            >
+              <Reicon name="arrow-down" size={16} />
+            </button>
+          )}
+        </div>
+
+        <ProgressiveBlur
+          position="bottom"
+          visible={threadBlur.showBottom}
+          tintClassName="bg-gradient-to-t from-[#fafafa]/85 via-[#fafafa]/35 to-transparent dark:from-[#09090b]/85 dark:via-[#09090b]/35 dark:to-transparent"
+          className="md:hidden absolute inset-x-0 bottom-0 z-10 h-12"
+        />
       </div>
 
       <div className="px-3 sm:px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3 shrink-0 bg-[#fafafa] dark:bg-[#09090b] z-20">
         {fileError && (
-          <div className="mb-2 px-3 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-900/50 text-[12px] text-rose-800 dark:text-rose-200 leading-relaxed">
+          <div className="mb-2 px-3 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200/70 dark:border-rose-900/50 text-[12px] text-rose-800 dark:text-rose-200 leading-relaxed animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none">
             {fileError}
           </div>
         )}
 
         {attachedRequest && (
-          <div className="mb-2 px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 flex items-start gap-2">
+          <div className="mb-2 px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 flex items-start gap-2 animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none">
             <Reicon name="arrow-left" size={14} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
             <div className="flex-1 min-w-0">
               <div className="text-[11px] font-medium text-blue-900 dark:text-blue-300">
@@ -1963,7 +2106,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
         )}
 
         {selectedFile && (
-          <div className="mb-2 px-2.5 py-2 rounded-lg bg-white dark:bg-[#141417] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2 text-[12px]">
+          <div className="mb-2 px-2.5 py-2 rounded-lg bg-white dark:bg-[#141417] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2 text-[12px] animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none">
             <div className="flex items-center gap-2 min-w-0">
               <Reicon name="paperclip" size={14} className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
               <span className="font-medium truncate">{selectedFile.name}</span>
@@ -1978,7 +2121,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
         )}
 
         {replyingTo && !attachedRequest && (
-          <div className="mb-2 px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 flex items-start gap-2">
+          <div className="mb-2 px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 flex items-start gap-2 animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none">
             <Reicon name="arrow-left" size={14} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
             <div className="flex-1 min-w-0">
               <div className="text-[11px] font-medium text-blue-900 dark:text-blue-300">
@@ -2035,9 +2178,10 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
           />
 
           <button
+            ref={sendButtonRef}
             onClick={handleSend}
             disabled={(!inputText.trim() && !selectedFile) || sending}
-            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-white transition-opacity hover:opacity-90 disabled:opacity-25 dark:bg-neutral-100 dark:text-neutral-900 cursor-pointer"
+            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-white transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-95 disabled:opacity-25 dark:bg-neutral-100 dark:text-neutral-900 cursor-pointer motion-reduce:transition-none motion-reduce:active:scale-100"
           >
             {sending ? <Ring className="size-4" /> : <Reicon name="send" size={16} />}
           </button>

@@ -280,7 +280,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ activeSubView = 'admin-ove
       case 'admin-students':
         return { title: 'Students Directory', desc: 'View, search, and manage registered student accounts across sections.' };
       case 'admin-teachers':
-        return { title: 'Faculty & Staff', desc: 'Directory of teachers and subject section assignments.' };
+        return { title: 'Teachers and staff', desc: 'Directory of teachers and subject section assignments.' };
       case 'admin-moderation':
         return { title: 'Moderation and mutes', desc: 'Enforce real-time feature toggles, profanity filters, and student mute states.' };
       case 'admin-alerts':

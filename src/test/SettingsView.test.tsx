@@ -56,4 +56,13 @@ describe('SettingsView', () => {
     await user.click(screen.getByRole('radio', { name: 'Dark' }));
     expect(onThemeChange).toHaveBeenCalledWith('dark');
   });
+
+  it('darkens setting row icon backgrounds on hover in light mode', () => {
+    render(<SettingsView {...baseProps} />);
+
+    const profileRow = screen.getByRole('button', { name: /^Profile Profile photo and name in messages/i });
+    const iconWrapper = profileRow.querySelector('span');
+    expect(iconWrapper).toHaveClass('bg-neutral-100', 'group-hover:bg-neutral-200');
+    expect(iconWrapper?.className).not.toContain('group-hover:bg-white');
+  });
 });

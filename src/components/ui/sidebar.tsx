@@ -256,7 +256,8 @@ function SidebarTrigger({
   onClick,
   ...props
 }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar()
+  const { toggleSidebar, state } = useSidebar()
+  const collapsed = state === "collapsed"
 
   return (
     <Button
@@ -271,7 +272,24 @@ function SidebarTrigger({
       }}
       {...props}
     >
-      <Reicon name="panel-left" size={16} />
+      <span className="relative inline-flex size-4 items-center justify-center">
+        <Reicon
+          name="panel-left"
+          size={16}
+          className={cn(
+            "absolute transition-opacity duration-200 ease-linear",
+            collapsed ? "opacity-0" : "opacity-100"
+          )}
+        />
+        <Reicon
+          name="sidebar-right2"
+          size={16}
+          className={cn(
+            "absolute transition-opacity duration-200 ease-linear",
+            collapsed ? "opacity-100" : "opacity-0"
+          )}
+        />
+      </span>
       <span className="sr-only">Toggle Sidebar</span>
     </Button>
   )

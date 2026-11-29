@@ -14,6 +14,7 @@ import { adminService, teacherService } from '../services/api';
 import { cn } from '../utils/cn';
 import { getHomeworkEntryId as getEntryId } from '../utils/homeworkEntryId';
 import { Reicon } from './ui/reicon';
+import { BlurTransition } from './ui/blur-transition';
 
 interface TodayViewProps {
   homework: HomeworkEntry[];
@@ -235,7 +236,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 pb-5 border-b border-neutral-200/70 dark:border-neutral-800/70 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
-        <div className="min-w-0 animate-in fade-in-0 slide-in-from-bottom-1 duration-300">
+        <div className="min-w-0 animate-in fade-in-0 duration-300">
           <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400 mb-1.5">{dateStr}</p>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-50">
             <span
@@ -246,17 +247,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </span>
             {greeting}, {name}
           </h1>
-          {isContentLoading ? (
-            <div
-              data-testid="today-subtitle-skeleton"
-              className="mt-2 h-4 w-44 sm:w-52 rounded-md bg-neutral-200/80 dark:bg-neutral-800/80 animate-pulse"
-              aria-label="Checking today's homework..."
-            />
-          ) : (
-            <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1.5 leading-relaxed">
-              {subtitle}
-            </p>
-          )}
+          <BlurTransition transitionKey={isContentLoading ? 'subtitle-loading' : `subtitle:${subtitle}`}>
+            {isContentLoading ? (
+              <div
+                data-testid="today-subtitle-skeleton"
+                className="mt-2 h-4 w-44 sm:w-52 rounded-md bg-neutral-200/80 dark:bg-neutral-800/80 animate-pulse"
+                aria-label="Checking today's homework..."
+              />
+            ) : (
+              <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1.5 leading-relaxed">
+                {subtitle}
+              </p>
+            )}
+          </BlurTransition>
         </div>
         <div className="shrink-0 sm:pt-0.5">
           <RefreshButton
@@ -393,7 +396,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
       {!isContentLoading && totalCount > 0 && (
         <section
-          className="rounded-2xl border border-neutral-200/80 dark:border-neutral-800/80 bg-white dark:bg-[#141417] px-4 py-3 shadow-2xs animate-in fade-in-0 duration-300"
+          className="view-swipe-enter motion-reduce:animate-none rounded-2xl border border-neutral-200/80 dark:border-neutral-800/80 bg-white dark:bg-[#141417] px-4 py-3 shadow-2xs"
           aria-label="Today's progress"
         >
           <div className="flex items-center gap-3">
@@ -429,36 +432,46 @@ export const TodayView: React.FC<TodayViewProps> = ({
         />
       )}
 
-      {isContentLoading ? (
-        <LoadingSkeleton label="Loading today's homework…" />
-      ) : filteredEntries.length === 0 ? (
-        <EmptyState
-          type="today"
-          illustration={hasHolidayToday ? 'celebration-holiday' : 'empty-today'}
-          title={hasHolidayToday ? 'It’s a holiday today' : 'No homework posted today'}
-          subtitle={
-            hasHolidayToday
-              ? 'No school today — enjoy the break.'
-              : 'Nothing has been sent yet. Check back later or refresh when your school posts it.'
-          }
-        />
-      ) : (
-        <div className="space-y-3.5 animate-in fade-in-0 slide-in-from-bottom-2 duration-300">
-          {filteredEntries.map((item, index) => {
-            const entryId = getEntryId(item);
-            return (
-              <HomeworkCard
-                key={item.id || index}
-                item={item}
-                isCompleted={Boolean(completedMap[entryId])}
-                onToggleCompleted={() => onToggleCompleted(entryId)}
-                onUpdateNote={onUpdateNote}
-                onOpenPreview={onOpenPreview}
-              />
-            );
-          })}
-        </div>
-      )}
+      <BlurTransition
+        transitionKey={
+          isContentLoading
+            ? 'today-loading'
+            : filteredEntries.length === 0
+              ? `today-empty:${hasHolidayToday ? 'holiday' : 'none'}:${selectedSubject}`
+              : `today-list:${selectedSubject}:${filteredEntries.length}`
+        }
+      >
+        {isContentLoading ? (
+          <LoadingSkeleton label="Loading today's homework…" />
+        ) : filteredEntries.length === 0 ? (
+          <EmptyState
+            type="today"
+            illustration={hasHolidayToday ? 'celebration-holiday' : 'empty-today'}
+            title={hasHolidayToday ? 'It’s a holiday today' : 'No homework posted today'}
+            subtitle={
+              hasHolidayToday
+                ? 'No school today — enjoy the break.'
+                : 'Nothing has been sent yet. Check back later or refresh when your school posts it.'
+            }
+          />
+        ) : (
+          <div className="space-y-3.5">
+            {filteredEntries.map((item, index) => {
+              const entryId = getEntryId(item);
+              return (
+                <HomeworkCard
+                  key={item.id || index}
+                  item={item}
+                  isCompleted={Boolean(completedMap[entryId])}
+                  onToggleCompleted={() => onToggleCompleted(entryId)}
+                  onUpdateNote={onUpdateNote}
+                  onOpenPreview={onOpenPreview}
+                />
+              );
+            })}
+          </div>
+        )}
+      </BlurTransition>
 
       <ScrollToTopButton />
     </div>

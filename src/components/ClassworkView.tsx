@@ -13,6 +13,7 @@ import { cn } from '../utils/cn';
 import { PageHeader } from './PageHeader';
 import { SubjectCombobox } from './SubjectCombobox';
 import { Ring } from "@/components/loading-ui/ring";
+import { BlurTransition } from './ui/blur-transition';
 interface ClassworkViewProps {
   userSection?: string;
   onOpenPreview: (url: string, filename?: string) => void;
@@ -347,175 +348,185 @@ export const ClassworkView: React.FC<ClassworkViewProps> = ({
       </div>
 
       {/* Classwork List / Loading / Empty State */}
-      {isLoading && classwork.length === 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy="true" aria-label="Loading classwork">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-[#141417] p-4 space-y-3"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="h-5 w-20 rounded-full bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
-                <div className="h-4 w-14 rounded bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
-              </div>
-              <div className="space-y-2">
-                <div className="h-4 w-3/4 rounded bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
-                <div className="flex items-center gap-2">
-                  <div className="h-8 w-8 rounded-xl bg-neutral-100 dark:bg-neutral-800 animate-pulse shrink-0" />
-                  <div className="flex-1 space-y-1.5">
-                    <div className="h-3 w-full rounded bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
-                    <div className="h-2.5 w-1/3 rounded bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
-                  </div>
-                </div>
-              </div>
-              <div className="h-28 w-full rounded-xl bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
-              <div className="pt-3 border-t border-neutral-200 dark:border-neutral-800/80 flex justify-between">
-                <div className="h-3 w-28 rounded bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
-                <div className="h-6 w-16 rounded-lg bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : filteredClasswork.length === 0 ? (
-        <div className="py-16 px-4 rounded-3xl border border-dashed border-neutral-300 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#141417]/50 flex flex-col items-center justify-center text-center space-y-4">
-          <div className="mb-2">
-            <Reillustration name="classwork-empty" size="md" />
-          </div>
-          <div className="space-y-1 max-w-sm">
-            <h3 className="text-base font-semibold text-neutral-800 dark:text-neutral-200">
-              No classwork uploaded yet
-            </h3>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              {selectedSubject !== 'All'
-                ? `No classwork found for ${selectedSubject}.`
-                : selectedDateFilter === 'today'
-                ? 'No classwork uploaded for today yet.'
-                : `Be the first to upload classwork notes for ${sectionName}!`}
-            </p>
-          </div>
-          <button
-            onClick={() => setIsUploadOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 text-xs font-medium hover:bg-neutral-800 transition-colors shadow-2xs cursor-pointer"
-          >
-            <Reicon name="plus" size={14} preset="scale" className="w-3.5 h-3.5" />
-            <span>Upload Today's Classwork</span>
-          </button>
-        </div>
-      ) : (
-        <div className={cn(
-          'mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 transition-opacity',
-          isLoading && classwork.length > 0 && 'opacity-60'
-        )}>
-          {filteredClasswork.map((item) => {
-            const subjInfo: SubjectInfo = detectSubject(item.subject);
-            const folderColor = subjectFolderColor(subjInfo);
-            const rawTitle = typeof item.title === 'string' ? item.title.trim() : '';
-            const displayTitle = rawTitle || item.originalFilename || 'Untitled';
-            const uploaderName = (item.studentId || '').trim() || 'Unknown';
-            const uploaderInitials = uploaderName
-              .split(/\s+/)
-              .filter(Boolean)
-              .slice(0, 2)
-              .map((part: string) => part[0]?.toUpperCase() ?? '')
-              .join('') || '?';
-
-            return (
+      <BlurTransition
+        transitionKey={
+          isLoading && classwork.length === 0
+            ? 'cw-loading'
+            : filteredClasswork.length === 0
+              ? `cw-empty:${selectedSubject}:${selectedDateFilter}`
+              : `cw-grid:${selectedSubject}:${selectedDateFilter}`
+        }
+      >
+        {isLoading && classwork.length === 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy="true" aria-label="Loading classwork">
+            {Array.from({ length: 4 }).map((_, i) => (
               <div
-                key={item.id}
-                className="group relative rounded-2xl p-2 flex flex-col items-center transition-all duration-200"
+                key={i}
+                className="rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-[#141417] p-4 space-y-3"
               >
-                <div className="w-full max-w-[209px] aspect-[209/176] shrink-0">
-                  <FolderComponent
-                    color={folderColor}
-                    size="sm"
-                    className="w-full h-full cursor-pointer"
-                    onClick={() => onOpenPreview(item.fileUrl, item.originalFilename)}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Open ${displayTitle}`}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onOpenPreview(item.fileUrl, item.originalFilename);
-                      }
-                    }}
-                  />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-5 w-20 rounded-full bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
+                  <div className="h-4 w-14 rounded bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
                 </div>
-
-                {item.isOwner && (
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(item.id)}
-                    disabled={deletingId === item.id}
-                    className="absolute right-4 top-4 z-10 flex size-8 items-center justify-center rounded-full border border-neutral-200/80 bg-white/90 text-rose-500 shadow-sm backdrop-blur-sm transition-all hover:border-rose-200 hover:bg-white hover:text-rose-600 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 dark:border-neutral-700 dark:bg-neutral-900/90 dark:hover:border-rose-800 dark:hover:bg-neutral-900 dark:hover:text-rose-400"
-                    aria-label={`Delete ${displayTitle}`}
-                    title="Delete Upload"
-                  >
-                    {deletingId === item.id ? (
-                      <Ring className="size-3.5" />
-                    ) : (
-                      <Reicon name="trash-2" size={15} />
-                    )}
-                  </button>
-                )}
-
-                <div className="mt-4 w-full max-w-[220px] text-center">
-                  <h4
-                    className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 leading-snug truncate"
-                    title={displayTitle}
-                  >
-                    {displayTitle}
-                  </h4>
-                  <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500 truncate">
-                    {formatClassworkDate(item.date)} · {item.subject}
-                  </p>
+                <div className="space-y-2">
+                  <div className="h-4 w-3/4 rounded bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-xl bg-neutral-100 dark:bg-neutral-800 animate-pulse shrink-0" />
+                    <div className="flex-1 space-y-1.5">
+                      <div className="h-3 w-full rounded bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
+                      <div className="h-2.5 w-1/3 rounded bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
+                    </div>
+                  </div>
                 </div>
-
-                <div className="mt-4 w-full flex items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-1.5 text-neutral-400 dark:text-neutral-500 text-[11px] min-w-0">
-                    <span
-                      className="flex size-5 shrink-0 items-center justify-center rounded-full bg-neutral-900 dark:bg-neutral-100 text-[9px] font-bold text-white dark:text-neutral-900"
-                      aria-hidden
-                    >
-                      {uploaderInitials}
-                    </span>
-                    <span className="truncate font-medium text-neutral-600 dark:text-neutral-400">
-                      {uploaderName}
-                      {item.isOwner ? ' · You' : ''}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    <span className="text-[11px] text-neutral-300 dark:text-neutral-600 tabular-nums">
-                      {formatFileSize(item.fileSize)}
-                    </span>
-                  </div>
+                <div className="h-28 w-full rounded-xl bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
+                <div className="pt-3 border-t border-neutral-200 dark:border-neutral-800/80 flex justify-between">
+                  <div className="h-3 w-28 rounded bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
+                  <div className="h-6 w-16 rounded-lg bg-neutral-100 dark:bg-neutral-800 animate-pulse" />
                 </div>
               </div>
-            );
-          })}
-
-          {/* Add Classwork Card */}
-          <button
-            type="button"
-            onClick={() => setIsUploadOpen(true)}
-            className="group relative rounded-2xl p-2 flex flex-col items-center transition-all duration-200 cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
-          >
-            <div className="w-full max-w-[209px] aspect-[209/176] shrink-0">
-              <AddClassworkFolder />
+            ))}
+          </div>
+        ) : filteredClasswork.length === 0 ? (
+          <div className="py-16 px-4 rounded-3xl border border-dashed border-neutral-300 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#141417]/50 flex flex-col items-center justify-center text-center space-y-4">
+            <div className="mb-2">
+              <Reillustration name="classwork-empty" size="md" />
             </div>
-
-            <div className="mt-4 w-full max-w-[220px] text-center">
-              <span className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 leading-snug block truncate">
-                Upload Classwork
-              </span>
-              <span className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500 block truncate">
-                Share notes or files with your section
-              </span>
+            <div className="space-y-1 max-w-sm">
+              <h3 className="text-base font-semibold text-neutral-800 dark:text-neutral-200">
+                No classwork uploaded yet
+              </h3>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                {selectedSubject !== 'All'
+                  ? `No classwork found for ${selectedSubject}.`
+                  : selectedDateFilter === 'today'
+                  ? 'No classwork uploaded for today yet.'
+                  : `Be the first to upload classwork notes for ${sectionName}!`}
+              </p>
             </div>
-          </button>
-        </div>
-      )}
+            <button
+              onClick={() => setIsUploadOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-neutral-900 dark:bg-neutral-100 text-white dark:text-neutral-900 text-xs font-medium hover:bg-neutral-800 transition-colors shadow-2xs cursor-pointer"
+            >
+              <Reicon name="plus" size={14} preset="scale" className="w-3.5 h-3.5" />
+              <span>Upload Today's Classwork</span>
+            </button>
+          </div>
+        ) : (
+          <div className={cn(
+            'mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 transition-opacity',
+            isLoading && classwork.length > 0 && 'opacity-60'
+          )}>
+            {filteredClasswork.map((item) => {
+              const subjInfo: SubjectInfo = detectSubject(item.subject);
+              const folderColor = subjectFolderColor(subjInfo);
+              const rawTitle = typeof item.title === 'string' ? item.title.trim() : '';
+              const displayTitle = rawTitle || item.originalFilename || 'Untitled';
+              const uploaderName = (item.studentId || '').trim() || 'Unknown';
+              const uploaderInitials = uploaderName
+                .split(/\s+/)
+                .filter(Boolean)
+                .slice(0, 2)
+                .map((part: string) => part[0]?.toUpperCase() ?? '')
+                .join('') || '?';
+
+              return (
+                <div
+                  key={item.id}
+                  className="group relative rounded-2xl p-2 flex flex-col items-center transition-all duration-200"
+                >
+                  <div className="w-full max-w-[209px] aspect-[209/176] shrink-0">
+                    <FolderComponent
+                      color={folderColor}
+                      size="sm"
+                      className="w-full h-full cursor-pointer"
+                      onClick={() => onOpenPreview(item.fileUrl, item.originalFilename)}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Open ${displayTitle}`}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onOpenPreview(item.fileUrl, item.originalFilename);
+                        }
+                      }}
+                    />
+                  </div>
+
+                  {item.isOwner && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(item.id)}
+                      disabled={deletingId === item.id}
+                      className="absolute right-4 top-4 z-10 flex size-8 items-center justify-center rounded-full border border-neutral-200/80 bg-white/90 text-rose-500 shadow-sm backdrop-blur-sm transition-all hover:border-rose-200 hover:bg-white hover:text-rose-600 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 dark:border-neutral-700 dark:bg-neutral-900/90 dark:hover:border-rose-800 dark:hover:bg-neutral-900 dark:hover:text-rose-400"
+                      aria-label={`Delete ${displayTitle}`}
+                      title="Delete Upload"
+                    >
+                      {deletingId === item.id ? (
+                        <Ring className="size-3.5" />
+                      ) : (
+                        <Reicon name="trash-2" size={15} />
+                      )}
+                    </button>
+                  )}
+
+                  <div className="mt-4 w-full max-w-[220px] text-center">
+                    <h4
+                      className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 leading-snug truncate"
+                      title={displayTitle}
+                    >
+                      {displayTitle}
+                    </h4>
+                    <p className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500 truncate">
+                      {formatClassworkDate(item.date)} · {item.subject}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 w-full flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-1.5 text-neutral-400 dark:text-neutral-500 text-[11px] min-w-0">
+                      <span
+                        className="flex size-5 shrink-0 items-center justify-center rounded-full bg-neutral-900 dark:bg-neutral-100 text-[9px] font-bold text-white dark:text-neutral-900"
+                        aria-hidden
+                      >
+                        {uploaderInitials}
+                      </span>
+                      <span className="truncate font-medium text-neutral-600 dark:text-neutral-400">
+                        {uploaderName}
+                        {item.isOwner ? ' · You' : ''}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[11px] text-neutral-300 dark:text-neutral-600 tabular-nums">
+                        {formatFileSize(item.fileSize)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Add Classwork Card */}
+            <button
+              type="button"
+              onClick={() => setIsUploadOpen(true)}
+              className="group relative rounded-2xl p-2 flex flex-col items-center transition-all duration-200 cursor-pointer active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400"
+            >
+              <div className="w-full max-w-[209px] aspect-[209/176] shrink-0">
+                <AddClassworkFolder />
+              </div>
+
+              <div className="mt-4 w-full max-w-[220px] text-center">
+                <span className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 leading-snug block truncate">
+                  Upload Classwork
+                </span>
+                <span className="mt-0.5 text-[11px] text-neutral-400 dark:text-neutral-500 block truncate">
+                  Share notes or files with your section
+                </span>
+              </div>
+            </button>
+          </div>
+        )}
+      </BlurTransition>
 
       {/* Upload Classwork Modal */}
       {isUploadOpen && (

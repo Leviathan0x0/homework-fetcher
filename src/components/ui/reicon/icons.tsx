@@ -152,6 +152,14 @@ export const ICON_PATHS: Record<ReiconName, React.ReactNode> = {
       <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
     </>
   ),
+  'bell-off': (
+    <>
+      <path d="M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5" />
+      <path d="M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+      <line x1="2" x2="22" y1="2" y2="22" />
+    </>
+  ),
   'bell-ring': (
     <>
       <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -572,6 +580,13 @@ export const ICON_PATHS: Record<ReiconName, React.ReactNode> = {
     <>
       <rect width="18" height="18" x="3" y="3" rx="2" />
       <path d="M9 3v18" />
+    </>
+  ),
+  'sidebar-right2': (
+    <>
+      <rect width="18" height="18" x="3" y="3" rx="2" />
+      <path d="M15 3v18" />
+      <path d="m9 9 3 3-3 3" />
     </>
   ),
   'trending-up': (

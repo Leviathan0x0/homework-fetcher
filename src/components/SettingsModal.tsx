@@ -15,7 +15,9 @@ import { Switch } from './ui/switch';
 import { SegmentedControl } from './ui/segmented-control';
 import { Button } from './ui/button';
 
-export type SettingsSection = 'profile' | 'account' | 'security' | 'preferences' | 'appearance' | 'app';
+import type { SettingsSection } from '@/navigation/navConfig';
+
+export type { SettingsSection };
 
 interface SettingsPanelProps {
   user: UserAccount | null;

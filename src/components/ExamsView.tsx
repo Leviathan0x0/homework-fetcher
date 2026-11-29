@@ -9,6 +9,7 @@ import { PageHeader } from './PageHeader';
 import { RefreshButton } from './RefreshButton';
 import { Reicon } from './ui/reicon';
 import { cn } from '../utils/cn';
+import { BlurTransition } from './ui/blur-transition';
 
 interface ExamsViewProps {
   homework: HomeworkEntry[];
@@ -146,54 +147,64 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
       </div>
 
       {/* Main Content Area */}
-      {isContentLoading ? (
-        <LoadingSkeleton count={3} label="Loading exam assignments…" />
-      ) : filteredExamItems.length > 0 ? (
-        <div className="space-y-8">
-          {Object.entries(groupedBySubject).map(([subjectName, items]) => (
-            <section key={subjectName} className="space-y-3">
-              <div className="flex items-center justify-between pb-1 border-b border-neutral-200/60 dark:border-neutral-800/60">
-                <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-neutral-900 dark:bg-neutral-100" />
-                  <span>{subjectName}</span>
-                </h3>
-                <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                  {items.length} {items.length === 1 ? 'task' : 'tasks'}
-                </span>
-              </div>
+      <BlurTransition
+        transitionKey={
+          isContentLoading
+            ? 'exams-loading'
+            : filteredExamItems.length > 0
+              ? `exams-list:${selectedFilter}`
+              : `exams-empty:${selectedFilter}`
+        }
+      >
+        {isContentLoading ? (
+          <LoadingSkeleton count={3} label="Loading exam assignments…" />
+        ) : filteredExamItems.length > 0 ? (
+          <div className="space-y-8">
+            {Object.entries(groupedBySubject).map(([subjectName, items]) => (
+              <section key={subjectName} className="space-y-3">
+                <div className="flex items-center justify-between pb-1 border-b border-neutral-200/60 dark:border-neutral-800/60">
+                  <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-neutral-900 dark:bg-neutral-100" />
+                    <span>{subjectName}</span>
+                  </h3>
+                  <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                    {items.length} {items.length === 1 ? 'task' : 'tasks'}
+                  </span>
+                </div>
 
-              <div className="space-y-4">
-                {items.map(({ entry, detection }) => (
-                  <div key={entry.id || entry.homework} className="relative">
-                    {/* Badge showing detection reason */}
-                    <div className="mb-1.5 flex items-center gap-2">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400">
-                        Keyword match: "{detection.matchedKeyword}"
-                      </span>
+                <div className="space-y-4">
+                  {items.map(({ entry, detection }) => (
+                    <div key={entry.id || entry.homework} className="relative">
+                      {/* Badge showing detection reason */}
+                      <div className="mb-1.5 flex items-center gap-2">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400">
+                          Keyword match: "{detection.matchedKeyword}"
+                        </span>
+                      </div>
+
+                      <HomeworkCard
+                        item={entry}
+                        isCompleted={completedMap[entry.id || ''] ?? entry.completed}
+                        onToggleCompleted={
+                          entry.id ? () => onToggleCompleted(entry.id!) : undefined
+                        }
+                        onUpdateNote={onUpdateNote}
+                        onOpenPreview={onOpenPreview}
+                      />
                     </div>
-
-                    <HomeworkCard
-                      item={entry}
-                      isCompleted={completedMap[entry.id || ''] ?? entry.completed}
-                      onToggleCompleted={
-                        entry.id ? () => onToggleCompleted(entry.id!) : undefined
-                      }
-                      onUpdateNote={onUpdateNote}
-                      onOpenPreview={onOpenPreview}
-                    />
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <EmptyState
-          type="exams"
-          title="No exam-related assignments found"
-          description="Assignments mentioning exams, syllabus, or revision will automatically appear here."
-        />
-      )}
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            type="exams"
+            title="No exam-related assignments found"
+            description="Assignments mentioning exams, syllabus, or revision will automatically appear here."
+          />
+        )}
+      </BlurTransition>
     </div>
   );
 };

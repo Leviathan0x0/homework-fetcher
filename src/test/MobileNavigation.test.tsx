@@ -110,8 +110,8 @@ describe('MobileNavigation', () => {
     const dock = navigation.firstElementChild as HTMLElement;
 
     expect(todayButton).toHaveAttribute('aria-current', 'page');
-    expect(dock.className).toContain('bg-white/70');
-    expect(dock.className).toContain('dark:bg-[#121215]/75');
+    expect(dock.className).toContain('bg-white/90');
+    expect(dock.className).toContain('dark:bg-[#121215]/92');
     // Spring pill is a motion.span with layoutId, rendered for the active tab only.
     expect(dock.querySelector('[style*="border-radius"]')).toBeInTheDocument();
     expect(todayButton.querySelector('.text-white')).toBeInTheDocument();

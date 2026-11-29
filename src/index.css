@@ -61,7 +61,7 @@ button:not(:disabled) {
   scrollbar-width: none;
 }
 
-/* Hide native right-side calendar picker icon on date inputs */
+/* Hide native right-side calendar picker icon on date inputs and align segments */
 input[type="date"]::-webkit-calendar-picker-indicator {
   display: none !important;
   -webkit-appearance: none !important;
@@ -69,11 +69,20 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   pointer-events: none !important;
   width: 0 !important;
   height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 input[type="date"]::-webkit-inner-spin-button,
 input[type="date"]::-webkit-clear-button {
   display: none !important;
   -webkit-appearance: none !important;
+}
+.app-date-input::-webkit-datetime-edit,
+.app-date-input::-webkit-datetime-edit-fields-wrapper {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  line-height: 1.25;
 }
 
 /* SearchBar supplies its own accessible clear button. Hiding the browser's
@@ -246,6 +255,92 @@ input[type="date"]::-webkit-clear-button {
   animation: pulseGlow 2.5s ease-in-out infinite;
 }
 
+@keyframes breadcrumbBlurIn {
+  0% {
+    opacity: 0;
+    filter: blur(7px);
+    -webkit-mask-position: 100% 0;
+    mask-position: 100% 0;
+  }
+  55% {
+    opacity: 0.92;
+    filter: blur(2px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    -webkit-mask-position: 0% 0;
+    mask-position: 0% 0;
+  }
+}
+
+@keyframes breadcrumbBlurOut {
+  0% {
+    opacity: 0.9;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+
+.breadcrumb-blur-enter {
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 58%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 58%, transparent 100%);
+  -webkit-mask-size: 220% 100%;
+  mask-size: 220% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: breadcrumbBlurIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: filter, opacity;
+}
+
+.breadcrumb-blur-exit {
+  animation: breadcrumbBlurOut 160ms cubic-bezier(0.4, 0, 1, 1) both;
+  will-change: filter, opacity;
+}
+
+/* Screen switch: fade the new tab in without moving it. */
+@keyframes viewSwipeIn {
+  0% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes viewBlurOut {
+  from { filter: blur(6px); }
+  to { filter: blur(0px); }
+}
+
+.view-swipe-enter {
+  /* Blur clears linearly over the full duration. backwards, not both:
+     no lingering filter containing block after the animation ends. */
+  animation:
+    viewSwipeIn 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards,
+    viewBlurOut 260ms linear backwards;
+}
+
+@keyframes blurRevealIn {
+  0% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translateY(0);
+  }
+}
+
+.blur-reveal-enter {
+  animation: blurRevealIn 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
 /* Micro-interaction Helper Classes */
 .icon-pop {
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -296,6 +391,17 @@ input[type="date"]::-webkit-clear-button {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .breadcrumb-blur-enter,
+  .breadcrumb-blur-exit {
+    filter: none !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+  .view-swipe-enter,
+  .blur-reveal-enter {
+    filter: none !important;
+    transform: none !important;
   }
 }
 

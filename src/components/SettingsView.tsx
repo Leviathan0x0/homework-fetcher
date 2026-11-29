@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ThemeMode, SessionStatus } from '../types/homework';
 import { UserAccount } from '../hooks/useHomework';
 import { SettingsPanel, SettingsSection } from './SettingsModal';
+import { SETTINGS_SECTION_TITLES } from '@/navigation/navConfig';
 import { Reicon } from './ui/reicon';
 import { PageHeader } from './PageHeader';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -27,6 +28,11 @@ interface SettingsViewProps {
   onBack: () => void;
   /** Handed to Account Security, which needs it when it ends this browser's session. */
   onSecuritySignOut?: () => void;
+  onOpenChangelog?: () => void;
+  hasNewChangelogUpdate?: boolean;
+  /** Optional controlled active sub-section so header breadcrumbs mirror Settings drill-downs. */
+  activeSection?: SettingsSection | null;
+  onSectionChange?: (section: SettingsSection | null) => void;
 }
 
 interface SettingRowProps {
@@ -44,7 +50,7 @@ function SettingRow({ icon, title, description, value, onClick }: SettingRowProp
       onClick={onClick}
       className="group flex min-h-[4.75rem] w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-neutral-400/40 sm:px-5 dark:hover:bg-neutral-800/40"
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-700 transition-colors group-hover:bg-white dark:bg-neutral-800 dark:text-neutral-300 dark:group-hover:bg-neutral-700">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-neutral-100 text-neutral-700 transition-colors group-hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:group-hover:bg-neutral-700">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
@@ -127,27 +133,27 @@ const SETTING_GROUPS: Array<{
 
 const SECTION_COPY: Record<SettingsSection, { title: string; description: string }> = {
   profile: {
-    title: 'Profile',
+    title: SETTINGS_SECTION_TITLES.profile,
     description: 'Manage the photo and name other students see.',
   },
   account: {
-    title: 'Login & security',
+    title: SETTINGS_SECTION_TITLES.account,
     description: 'Manage your school connection and account access.',
   },
   security: {
-    title: 'Devices & security',
+    title: SETTINGS_SECTION_TITLES.security,
     description: 'See where you are signed in, and manage your MMSS64 password.',
   },
   preferences: {
-    title: 'Notifications & updates',
+    title: SETTINGS_SECTION_TITLES.preferences,
     description: 'Choose what you see and how often the app checks for updates.',
   },
   appearance: {
-    title: 'Appearance',
+    title: SETTINGS_SECTION_TITLES.appearance,
     description: 'Choose a mode, then a theme that suits your environment.',
   },
   app: {
-    title: 'MMSS Mohali app',
+    title: SETTINGS_SECTION_TITLES.app,
     description: 'Install the app or check its status on this device.',
   },
 };
@@ -170,8 +176,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onInAppNotificationsChange,
   onBack,
   onSecuritySignOut,
+  onOpenChangelog,
+  hasNewChangelogUpdate: _hasNewChangelogUpdate = false,
+  activeSection,
+  onSectionChange,
 }) => {
-  const [section, setSection] = useState<SettingsSection | null>(null);
+  const [internalSection, setInternalSection] = useState<SettingsSection | null>(null);
+  const section = activeSection !== undefined ? activeSection : internalSection;
+  const setSection = (next: SettingsSection | null) => {
+    if (activeSection === undefined) {
+      setInternalSection(next);
+    }
+    onSectionChange?.(next);
+  };
   const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin');
   const isTeacher = !isAdmin && Boolean(user?.isTeacher || user?.role === 'teacher' || user?.role === 'class_teacher');
   const hasSchoolPortal = !isAdmin && !isTeacher;
@@ -195,7 +212,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 sm:space-y-8">
+    <div
+      key={section ?? 'all'}
+      className="view-swipe-enter motion-reduce:animate-none mx-auto max-w-3xl space-y-6 sm:space-y-8"
+    >
       <PageHeader
         title={header.title}
         description={header.description}
@@ -277,6 +297,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       />
                     );
                   })}
+                  {group.label === 'App' && onOpenChangelog && (
+                    <SettingRow
+                      icon={<Reicon name="sparkles" size={18} />}
+                      title="What's new"
+                      description="Recent updates and improvements"
+                      onClick={onOpenChangelog}
+                    />
+                  )}
                 </div>
               </section>
             ))}

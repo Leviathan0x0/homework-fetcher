@@ -277,6 +277,8 @@ CREATE TABLE IF NOT EXISTS users (
       conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       last_read_at TEXT,
+      cleared_at TEXT,
+      hidden_at TEXT,
       muted INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
     );
@@ -606,6 +608,8 @@ const ADDED_COLUMNS = [
   ["conversations", "section", "TEXT"],
   ["conversations", "pinned_homework_id", "TEXT"],
   ["conversation_participants", "muted", "INTEGER NOT NULL DEFAULT 0"],
+  ["conversation_participants", "cleared_at", "TEXT"],
+  ["conversation_participants", "hidden_at", "TEXT"],
   ["classwork_uploads", "approval_status", "TEXT NOT NULL DEFAULT 'approved'"],
 ];
 

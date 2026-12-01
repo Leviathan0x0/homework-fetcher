@@ -24,10 +24,10 @@
 
     <title>MMSS Mohali - Student Portal</title>
     
-    <!-- Web fonts are injected by theme-init.js so they never block first paint. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <noscript><link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
+    <!-- Fonts are self-hosted (public/fonts) and declared in the stylesheet.
+         They are deliberately not preloaded: on a slow link a font preload
+         delays the scripts that paint the sign-in form, and font-display: swap
+         already shows usable text until the webfont arrives. -->
   </head>
   <body class="antialiased min-h-screen bg-[#f8f8f8] dark:bg-[#09090b] text-neutral-900 dark:text-neutral-100 selection:bg-neutral-300 dark:selection:bg-neutral-800">
     <div id="root"></div>

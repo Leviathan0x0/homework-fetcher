@@ -22,7 +22,7 @@ export const MobileHeader: React.FC<MobileHeaderProps> = ({
   return (
     <header className="md:hidden flex items-center justify-between gap-2 h-[calc(3.5rem+env(safe-area-inset-top))] px-4 bg-neutral-50/90 dark:bg-[#09090b]/90 border-b border-neutral-200/80 dark:border-neutral-800/80 sticky top-0 z-30 backdrop-blur-md pt-[env(safe-area-inset-top)] overflow-hidden">
       <div className="flex items-center gap-2 group/brand min-w-0 shrink">
-        <img src="/logo.svg" alt="MMSS Mohali Logo" className="w-7 h-7 object-contain shrink-0" />
+        <img src="/logo-mark.webp" alt="MMSS Mohali Logo" className="w-7 h-7 object-contain shrink-0" />
         <span className="font-semibold text-sm tracking-tight text-neutral-900 dark:text-neutral-100 truncate">
           MMSS Mohali
         </span>

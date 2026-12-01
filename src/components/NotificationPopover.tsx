@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { notificationService } from '../services/api';
 import { AppNotification } from '../types/homework';
 import { Reicon, Reillustration } from './ui/reicon';
@@ -85,7 +86,9 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [anchor, setAnchor] = useState({ top: 64, right: 16 });
   const popoverRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -109,7 +112,8 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const handler = (e: PointerEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (!popoverRef.current?.contains(target) && !buttonRef.current?.contains(target)) {
         setIsOpen(false);
       }
     };
@@ -162,13 +166,18 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
     const willOpen = !isOpen;
     // Effects run after paint. Set this synchronously with the click so the
     // popover cannot render its empty verdict for a frame before fetching.
-    if (willOpen) setIsLoading(true);
+    if (willOpen) {
+      setIsLoading(true);
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (rect) setAnchor({ top: rect.bottom + 8, right: window.innerWidth - rect.right });
+    }
     setIsOpen(willOpen);
   };
 
   return (
-    <div className="relative" ref={popoverRef}>
+    <div className="relative">
       <button
+        ref={buttonRef}
         onClick={toggleOpen}
         className="relative p-2 rounded-lg text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
         title="Notifications"
@@ -182,8 +191,18 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
         )}
       </button>
 
-      {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141417] shadow-2xl z-50 overflow-hidden animate-in fade-in-0 zoom-in-95 duration-200">
+      {isOpen &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            style={
+              {
+                '--notif-top': `${anchor.top}px`,
+                '--notif-right': `${anchor.right}px`,
+              } as React.CSSProperties
+            }
+            className="fixed left-3.5 right-3.5 top-[calc(env(safe-area-inset-top)+3.5rem)] z-50 w-auto rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141417] shadow-2xl overflow-hidden animate-in fade-in-0 zoom-in-95 duration-200 md:left-auto md:right-[var(--notif-right)] md:top-[var(--notif-top)] md:w-96"
+          >
           <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-200/80 dark:border-neutral-800/80">
             <h3 className="text-xs font-bold text-neutral-900 dark:text-neutral-100">{copy.heading}</h3>
             {unread > 0 && (
@@ -197,7 +216,7 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
             )}
           </div>
 
-          <div className="max-h-80 overflow-y-auto">
+          <div className="max-h-[min(20rem,calc(100dvh_-_9rem))] overflow-y-auto">
             {isLoading && notifications.length === 0 ? (
               <div className="flex items-center justify-center py-8">
                 <Ring className="size-5 text-neutral-400" />
@@ -256,8 +275,9 @@ export const NotificationPopover: React.FC<NotificationPopoverProps> = ({
               </div>
             )}
           </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

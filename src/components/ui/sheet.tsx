@@ -3,7 +3,7 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
-import { Reicon } from "@/components/ui/reicon"
+import { Glyph } from "@/components/ui/reicon/glyphs"
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -68,7 +68,7 @@ function SheetContent({
               />
             }
           >
-            <Reicon name="x" size={16} />
+            <Glyph name="x" size={16} />
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         )}

@@ -180,8 +180,8 @@ export function SiteHeader({
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
-        {activeView !== "messages" && (
-          <div className="relative flex h-10 items-center rounded-full p-1 pointer-events-auto md:hidden">
+        {!chatOpen && (
+          <div className="relative flex h-10 items-center rounded-full p-1 pointer-events-auto md:hidden animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none">
             <span
               aria-hidden="true"
               className={cn(
@@ -194,7 +194,7 @@ export function SiteHeader({
         )}
 
         {chatOpen && onChatBack && (
-          <div className="relative flex h-10 items-center rounded-full p-1 pointer-events-auto md:hidden">
+          <div className="relative flex h-10 items-center rounded-full p-1 pointer-events-auto md:hidden animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none">
             <span
               aria-hidden="true"
               className={cn(

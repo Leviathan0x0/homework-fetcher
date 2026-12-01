@@ -23,7 +23,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { Reicon } from "@/components/ui/reicon"
+import { Glyph } from "@/components/ui/reicon/glyphs"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
@@ -273,7 +273,7 @@ function SidebarTrigger({
       {...props}
     >
       <span className="relative inline-flex size-4 items-center justify-center">
-        <Reicon
+        <Glyph
           name="panel-left"
           size={16}
           className={cn(
@@ -281,7 +281,7 @@ function SidebarTrigger({
             collapsed ? "opacity-0" : "opacity-100"
           )}
         />
-        <Reicon
+        <Glyph
           name="sidebar-right2"
           size={16}
           className={cn(

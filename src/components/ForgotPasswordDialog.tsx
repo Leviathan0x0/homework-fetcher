@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { EDUSECURE_CHANGE_PASSWORD_URL, EDUSECURE_LOGIN_URL } from '../utils/schoolPortal';
 import { cn } from '../utils/cn';
-import { Reicon } from './ui/reicon';
+import { Glyph } from './ui/reicon/glyphs';
 
 export type PasswordHelpVariant = 'forgot' | 'change';
 
@@ -70,7 +70,7 @@ export const ForgotPasswordDialog: React.FC<ForgotPasswordDialogProps> = ({
                   : 'bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300'
               )}
             >
-              <Reicon name="key" size={18} preset="scale" />
+              <Glyph name="key" size={18} preset="scale" />
             </div>
             <div>
               <h3
@@ -107,7 +107,7 @@ export const ForgotPasswordDialog: React.FC<ForgotPasswordDialogProps> = ({
                 : 'text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800'
             )}
           >
-            <Reicon name="x" size={18} preset="scale" />
+            <Glyph name="x" size={18} preset="scale" />
           </button>
         </div>
 
@@ -219,7 +219,7 @@ export const ForgotPasswordDialog: React.FC<ForgotPasswordDialogProps> = ({
             )}
           >
             <span>{isForgot ? 'Open school portal' : 'Open change password'}</span>
-            <Reicon name="external-link" size={14} preset="lift" />
+            <Glyph name="external-link" size={14} preset="lift" />
           </a>
         </div>
       </div>

@@ -6,11 +6,6 @@ import { useTheme } from '../hooks/useTheme';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { useIsMobile } from '../hooks/use-mobile';
 import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
-import { AppSidebar } from './app-sidebar';
-import { SiteHeader } from './site-header';
-import { TodayView } from './TodayView';
-import { ErrorBanner } from './ErrorBanner';
-import { OfflineBanner } from './OfflineBanner';
 import { setPendingMessageOpen } from '../utils/pendingMessageOpen';
 import { ViewType } from '../types/homework';
 import { SETTINGS_SECTION_TITLES, type AppRole, type SettingsSection } from '@/navigation/navConfig';
@@ -27,14 +22,37 @@ import { WindowProgressiveBlur } from '@/components/ui/progressive-blur';
 // fetched the first time a student actually opens that screen, which keeps the
 // startup download (and every subsequent interaction) small.
 const loadLoginPage = () => import('./LoginPage');
-// Signed-out visitors need the login screen straight away: start its download
-// in parallel with boot instead of after the first render.
+// The landing screen pulls in the motion library for its text transitions, so
+// it is split out: signed-out visitors should not download that to see a form.
+const loadTodayView = () => import('./TodayView');
+// The signed-in chrome carries the icon set (every sidebar/header icon shares
+// one tree-shaken bundle), so it too stays off the signed-out critical path.
+const loadAppSidebar = () => import('./app-sidebar');
+const loadSiteHeader = () => import('./site-header');
+// Start the chunks the visitor will land on in parallel with boot instead of
+// after the first render.
 try {
-  if (typeof window !== 'undefined' && !window.localStorage.getItem('cachedUser')) void loadLoginPage();
+  if (typeof window !== 'undefined') {
+    if (window.localStorage.getItem('cachedUser')) {
+      void loadTodayView();
+      void loadAppSidebar();
+      void loadSiteHeader();
+    } else {
+      void loadLoginPage();
+    }
+  }
 } catch {
   // Storage unavailable: the lazy component loads it on demand.
 }
 const LoginPage = lazy(() => loadLoginPage().then((m) => ({ default: m.LoginPage })));
+const TodayView = lazy(() => loadTodayView().then((m) => ({ default: m.TodayView })));
+const AppSidebar = lazy(() => loadAppSidebar().then((m) => ({ default: m.AppSidebar })));
+const SiteHeader = lazy(() => loadSiteHeader().then((m) => ({ default: m.SiteHeader })));
+// Banners and the 404 page are conditional and share the full icon set, so they
+// are split out too: an error or an offline blip should not tax the first paint.
+const ErrorBanner = lazy(() => import('./ErrorBanner').then((m) => ({ default: m.ErrorBanner })));
+const OfflineBanner = lazy(() => import('./OfflineBanner').then((m) => ({ default: m.OfflineBanner })));
+const NotFoundView = lazy(() => import('./NotFoundView').then((m) => ({ default: m.NotFoundView })));
 const loadCalendarView = () => import('./CalendarView');
 const loadSchoolNoticesView = () => import('./SchoolNoticesView');
 const loadExamsView = () => import('./ExamsView');
@@ -96,7 +114,6 @@ function whenIdle(callback: () => void): () => void {
   const id = window.setTimeout(callback, 1500);
   return () => window.clearTimeout(id);
 }
-import { NotFoundView } from './NotFoundView';
 
 /** URL paths the SPA owns; anything else is a client-side 404. */
 const KNOWN_PATHS = new Set(['/', '/admin', '/teacher', '/student']);
@@ -105,6 +122,20 @@ const KNOWN_PATHS = new Set(['/', '/admin', '/teacher', '/student']);
 const ViewFallback: React.FC = () => (
   <div className="flex items-center justify-center py-16">
     <Ring className="size-4 text-neutral-400" />
+  </div>
+);
+
+/** Placeholder while the session is verified, or while the signed-in chrome
+ *  and landing screen download. Both are prefetched at boot, so this is brief. */
+const BootSplash: React.FC = () => (
+  <div className="min-h-screen w-full bg-[#f8f8f8] dark:bg-[#09090b] flex flex-col items-center justify-center p-4">
+    <div className="flex flex-col items-center gap-3">
+      <img src="/logo-mark.webp" alt="MMSS Mohali" className="w-10 h-10 object-contain" />
+      <div className="flex items-center gap-2 text-xs font-medium text-neutral-500 dark:text-neutral-400 mt-2">
+        <Ring className="size-3.5 text-neutral-400" />
+        <span>Checking your session</span>
+      </div>
+    </div>
   </div>
 );
 
@@ -511,21 +542,15 @@ export const AppShell: React.FC = () => {
 
   const normalizedPath = window.location.pathname.replace(/\/+$/, '') || '/';
   if (!KNOWN_PATHS.has(normalizedPath)) {
-    return <NotFoundView />;
+    return (
+      <Suspense fallback={null}>
+        <NotFoundView />
+      </Suspense>
+    );
   }
 
   if (isAuthChecking) {
-    return (
-      <div className="min-h-screen w-full bg-[#f8f8f8] dark:bg-[#09090b] flex flex-col items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-3">
-          <img src="/logo.svg" alt="MMSS Mohali" className="w-10 h-10 object-contain" />
-          <div className="flex items-center gap-2 text-xs font-medium text-neutral-500 dark:text-neutral-400 mt-2">
-            <Ring className="size-3.5 text-neutral-400" />
-            <span>Checking your session</span>
-          </div>
-        </div>
-      </div>
-    );
+    return <BootSplash />;
   }
 
   if (!isAuthenticated) {
@@ -542,8 +567,9 @@ export const AppShell: React.FC = () => {
   }
 
   return (
-    <SidebarProvider defaultOpen={true}>
-      <AppSidebar
+    <Suspense fallback={<BootSplash />}>
+      <SidebarProvider defaultOpen={true}>
+        <AppSidebar
         activeView={activeView}
         onViewChange={handleViewChange}
         user={user}
@@ -820,6 +846,7 @@ export const AppShell: React.FC = () => {
           </Suspense>
         )}
       </SidebarInset>
-    </SidebarProvider>
+      </SidebarProvider>
+    </Suspense>
   );
 };

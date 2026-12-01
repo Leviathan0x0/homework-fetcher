@@ -58,6 +58,14 @@ const CATEGORY_META: Record<
 
 // shortcut: a few well-known Git titles are rewritten in plain words; other commits use their own title.
 const PLAIN_TITLES: Record<string, string> = {
+  'Mobile messaging actions, bulk delete, per-user chat clear & startup perf; bump to v1.7.2':
+    'Refined mobile messaging, multi-delete & faster startup',
+  'Remove white gap below sign-in surface; bump to v1.7.1':
+    'Cleaner full-screen sign-in layout',
+  'Polish messages, filters and preview sidebar; bump to v0.7.0':
+    'Polished chat headers, subject filters & file previews',
+  'Add What\'s New changelog, progressive blur, and UI polish':
+    'Added What’s New changelog & smooth progressive blur',
   'Make the app snappy (startup, navigation, API hot paths) + bug fixes':
     'The app opens and moves faster, with fewer bugs',
   'Add 3D glass icons to sidebar & mobile dock and liquid glass material':
@@ -80,6 +88,14 @@ function plainTitle(title: string): string {
 }
 
 const PLAIN_SUMMARIES: Record<string, string> = {
+  'Refined mobile messaging, multi-delete & faster startup':
+    'Tap any message on mobile to reply or delete without clutter, delete multiple messages at once, clear DMs just for yourself, and enjoy faster app startup.',
+  'Cleaner full-screen sign-in layout':
+    'Removed the white gap below the sign-in screen on tall mobile viewports.',
+  'Polished chat headers, subject filters & file previews':
+    'Restored floating chat headers with class member lists, refined subject/status tags, and smoother preview sidebar transitions.',
+  'Added What’s New changelog & smooth progressive blur':
+    'Introduced the What’s New release timeline, soft progressive scroll blurs, and navigation breadcrumbs.',
   'The app opens and moves faster, with fewer bugs':
     'Startup, tab switching, and API responses are noticeably snappier with fewer dropped updates.',
   'A fresh glass look with 3D icons':
@@ -119,6 +135,13 @@ const PLAIN_SUMMARIES: Record<string, string> = {
 };
 
 const PLAIN_HIGHLIGHTS: Record<string, string[]> = {
+  'Refined mobile messaging, multi-delete & faster startup': [
+    'Tap or long-press messages on mobile for animated Reply, Select, and Delete pills; long-press inbox rows to delete or leave',
+    'Select and delete multiple messages at once from the message pill or conversation menu',
+    'Deleting a direct chat clears it only for you so the other person keeps theirs and new replies reopen cleanly',
+    'Mobile sidebar button now stays visible on the Messages inbox and swaps for Back inside a chat',
+    'Self-hosted fonts, WebP login artwork, and deferred Sentry/chunk loading for faster startup',
+  ],
   'The app opens and moves faster, with fewer bugs': [
     'Faster startup with render-unblocking fonts and on-demand page loading',
     'Smoother homework cards and message threads with stale-response protection',

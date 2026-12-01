@@ -626,6 +626,17 @@ export const messagingService = {
     if (!res.ok) throw new Error(data.error || "Failed to delete message.");
   },
 
+  async deleteMessages(messageIds: string[]) {
+    const res = await apiFetch("/api/messages/bulk-delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ messageIds }),
+    });
+    const data = await apiJson<any>(res);
+    if (!res.ok) throw new Error(data.error || "Failed to delete messages.");
+    return data as { success: boolean; deletedIds: string[]; deletedCount: number };
+  },
+
   async reportConversation(convId: string, reason?: string) {
     const res = await apiFetch(`/api/conversations/${encodeURIComponent(convId)}/report`, {
       method: "POST",

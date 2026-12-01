@@ -1,6 +1,6 @@
 const express = require("express");
 const crypto = require("crypto");
-const { eq, desc, asc, and, or, sql, gt, ne, inArray } = require("drizzle-orm");
+const { eq, desc, asc, and, or, sql, gt, lte, ne, inArray, isNotNull } = require("drizzle-orm");
 const sessionService = require("../auth/sessionService");
 const { requireAuth } = require("../auth/requireAuth");
 const { db, schema, isRemote, runBatch } = require("../db/client");
@@ -66,7 +66,7 @@ const MAX_MESSAGES_PER_FETCH = 500;
 // A sent message's file never changes, so a viewer's browser may keep it.
 const ATTACHMENT_CACHE_SECONDS = 3600;
 
-async function isParticipant(conversationId, userId) {
+async function getParticipation(conversationId, userId) {
   const row = await db
     .select()
     .from(schema.conversationParticipants)
@@ -77,7 +77,11 @@ async function isParticipant(conversationId, userId) {
       )
     )
     .get();
-  return !!row;
+  return row || null;
+}
+
+async function isParticipant(conversationId, userId) {
+  return Boolean(await getParticipation(conversationId, userId));
 }
 
 /** Public shape for a homework item pinned in a chat. */
@@ -301,11 +305,12 @@ router.get("/conversations", requireAuth, async (req, res) => {
       .where(eq(schema.conversationParticipants.userId, userId))
       .all();
 
-    if (participations.length === 0) return res.json({ conversations: [] });
+    const visibleParticipations = participations.filter((p) => !p.hiddenAt);
+    if (visibleParticipations.length === 0) return res.json({ conversations: [] });
 
-    const convIds = participations.map((p) => p.conversationId);
+    const convIds = visibleParticipations.map((p) => p.conversationId);
     const participationByConv = {};
-    for (const p of participations) participationByConv[p.conversationId] = p;
+    for (const p of visibleParticipations) participationByConv[p.conversationId] = p;
 
     // Every remaining lookup is independent, so they go out together instead of
     // paying one network round trip after another.
@@ -339,6 +344,8 @@ router.get("/conversations", requireAuth, async (req, res) => {
         JOIN conversation_participants p
           ON p.conversation_id = m.conversation_id AND p.user_id = ${userId}
         WHERE m.sender_id <> ${userId}
+          AND p.hidden_at IS NULL
+          AND (p.cleared_at IS NULL OR m.created_at > p.cleared_at)
           AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at)
         GROUP BY m.conversation_id
       `),
@@ -367,14 +374,17 @@ router.get("/conversations", requireAuth, async (req, res) => {
 
     const result = convs.map((c) => {
       const participation = participationByConv[c.id];
+      const clearedAt = participation?.clearedAt || null;
+      const hasVisibleMessage = !clearedAt || (c.lastMessageAt && c.lastMessageAt > clearedAt);
       return {
         id: c.id,
         type: c.type || "dm",
         otherUser: c.type === "section" ? null : toPublicUser(otherByConv[c.id]),
         section: c.section || null,
         memberCount: memberCountByConv[c.id] || 0,
-        lastMessagePreview: c.lastMessagePreview ? messagePreviewText(c.lastMessagePreview) : null,
-        lastMessageAt: c.lastMessageAt || c.createdAt,
+        lastMessagePreview:
+          hasVisibleMessage && c.lastMessagePreview ? messagePreviewText(c.lastMessagePreview) : null,
+        lastMessageAt: hasVisibleMessage ? c.lastMessageAt || c.createdAt : c.updatedAt || c.createdAt,
         unreadCount: unreadByConv[c.id] || 0,
         muted: !!participation?.muted,
         pinnedHomeworkId: c.pinnedHomeworkId || null,
@@ -438,7 +448,10 @@ router.post("/conversations", requireAuth, rateLimit({ name: "create-conversatio
     // Existing 1:1 DMs never need the monitoring notice again.
     // Do NOT match section class-group threads - every classmate is a participant there.
     const existing = await db
-      .select({ conversationId: schema.conversationParticipants.conversationId })
+      .select({
+        conversationId: schema.conversationParticipants.conversationId,
+        hiddenAt: schema.conversationParticipants.hiddenAt,
+      })
       .from(schema.conversationParticipants)
       .where(eq(schema.conversationParticipants.userId, req.user.id))
       .all();
@@ -462,6 +475,19 @@ router.post("/conversations", requireAuth, rateLimit({ name: "create-conversatio
         .get();
 
       if (match) {
+        const myParticipation = existing.find((p) => p.conversationId === match.conversationId);
+        if (myParticipation?.hiddenAt) {
+          await db
+            .update(schema.conversationParticipants)
+            .set({ hiddenAt: null })
+            .where(
+              and(
+                eq(schema.conversationParticipants.conversationId, match.conversationId),
+                eq(schema.conversationParticipants.userId, req.user.id)
+              )
+            )
+            .run();
+        }
         return res.json({
           conversationId: match.conversationId,
           existing: true,
@@ -685,13 +711,16 @@ router.get("/conversations/:id/messages", requireAuth, async (req, res) => {
         )
       )
       .orderBy(asc(schema.messages.createdAt));
-    const [allowed, msgs] = await Promise.all([
-      isParticipant(convId, req.user.id),
+    const [participation, rawMsgs] = await Promise.all([
+      getParticipation(convId, req.user.id),
       (afterIso ? query.limit(MAX_MESSAGES_PER_FETCH) : query).all(),
     ]);
-    if (!allowed) {
+    if (!participation) {
       return res.status(403).json({ error: "Access denied." });
     }
+
+    const clearedAt = participation.clearedAt || null;
+    const msgs = clearedAt ? rawMsgs.filter((m) => m.createdAt > clearedAt) : rawMsgs;
 
     const senderIds = [...new Set(msgs.map((m) => m.senderId))];
     const messageIds = msgs.map((m) => m.id);
@@ -752,7 +781,8 @@ router.get("/conversations/:id/messages", requireAuth, async (req, res) => {
 
     const result = msgs.map((m) => {
       const sender = senderMap[m.senderId];
-      const parent = m.replyToId ? parentMap[m.replyToId] : null;
+      const rawParent = m.replyToId ? parentMap[m.replyToId] : null;
+      const parent = rawParent && (!clearedAt || rawParent.createdAt > clearedAt) ? rawParent : null;
       const parentSender = parent ? senderMap[parent.senderId] : null;
       return {
         id: m.id,
@@ -942,9 +972,10 @@ router.post(
         ? `[Attachment] ${row.originalFilename}`
         : messagePreviewText(trimmed).substring(0, 80);
 
+      const hasHiddenParticipant = participants.some((participant) => Boolean(participant.hiddenAt));
       try {
-        // The row, its attachment bytes and the inbox preview belong to one
-        // logical write, so they go out as a single pipelined batch.
+        // The row, its attachment bytes, inbox preview, and re-surfacing any
+        // recipient who previously deleted the chat belong to one logical write.
         await runBatch([
           db.insert(schema.messages).values(row),
           req.file && STORE_ATTACHMENTS_IN_DB
@@ -960,6 +991,17 @@ router.post(
               updatedAt: now,
             })
             .where(eq(schema.conversations.id, convId)),
+          hasHiddenParticipant
+            ? db
+                .update(schema.conversationParticipants)
+                .set({ hiddenAt: null })
+                .where(
+                  and(
+                    eq(schema.conversationParticipants.conversationId, convId),
+                    isNotNull(schema.conversationParticipants.hiddenAt)
+                  )
+                )
+            : null,
         ]);
       } catch (writeErr) {
         // Two attempts at the same composed message can overlap, and the write
@@ -1034,8 +1076,12 @@ router.get("/messages/files/:messageId", requireAuth, async (req, res) => {
       .get();
 
     if (!msg || !msg.attachmentUrl) return res.status(404).json({ error: "File not found." });
-    if (!await isParticipant(msg.conversationId, req.user.id)) {
+    const participation = await getParticipation(msg.conversationId, req.user.id);
+    if (!participation) {
       return res.status(403).json({ error: "Access denied." });
+    }
+    if (participation.clearedAt && msg.createdAt <= participation.clearedAt) {
+      return res.status(404).json({ error: "File not found." });
     }
 
     // 1. Attachments kept in the database (serverless deployments)
@@ -1167,6 +1213,32 @@ router.post(
   }
 );
 
+const MAX_BULK_DELETE_MESSAGES = 100;
+
+/**
+ * Deletes a batch of already-authorized message rows, clearing reply references,
+ * stored attachment artifacts, and stale conversation previews.
+ */
+async function deleteAuthorizedMessages(msgs) {
+  if (msgs.length === 0) return [];
+  const ids = msgs.map((m) => m.id);
+  const conversationIds = [...new Set(msgs.map((m) => m.conversationId))];
+
+  await db
+    .update(schema.messages)
+    .set({ replyToId: null })
+    .where(inArray(schema.messages.replyToId, ids))
+    .run();
+
+  await removeMessageArtifacts(msgs);
+  await db.delete(schema.messages).where(inArray(schema.messages.id, ids)).run();
+
+  for (const convId of conversationIds) {
+    await refreshConversationPreview(convId);
+  }
+  return ids;
+}
+
 // Only the author may delete a message: participation alone is not enough.
 router.delete(
   "/messages/:id",
@@ -1186,14 +1258,64 @@ router.delete(
         return res.status(403).json({ error: "You can only delete your own messages." });
       }
 
-      await removeMessageArtifacts([msg]);
-      await db.delete(schema.messages).where(eq(schema.messages.id, messageId)).run();
-      await refreshConversationPreview(msg.conversationId);
+      await deleteAuthorizedMessages([msg]);
 
       return res.json({ success: true, conversationId: msg.conversationId });
     } catch (err) {
       console.error("Delete Message Error:", err);
       return res.status(500).json({ error: "Failed to delete message." });
+    }
+  }
+);
+
+// Bulk-delete multiple authored messages in one request (POST for proxy safety).
+router.post(
+  "/messages/bulk-delete",
+  requireAuth,
+  rateLimit({ name: "delete-messages-bulk", windowMs: 60 * 1000, max: 30 }),
+  async (req, res) => {
+    try {
+      const rawIds = Array.isArray(req.body?.messageIds) ? req.body.messageIds : null;
+      if (!rawIds) {
+        return res.status(400).json({ error: "messageIds must be an array." });
+      }
+      const ids = [...new Set(
+        rawIds
+          .filter((id) => typeof id === "string")
+          .map((id) => id.trim())
+          .filter(Boolean)
+      )];
+      if (ids.length === 0) {
+        return res.status(400).json({ error: "Select at least one message to delete." });
+      }
+      if (ids.length > MAX_BULK_DELETE_MESSAGES) {
+        return res.status(400).json({
+          error: `You can delete up to ${MAX_BULK_DELETE_MESSAGES} messages at once.`,
+        });
+      }
+
+      const msgs = await db
+        .select()
+        .from(schema.messages)
+        .where(inArray(schema.messages.id, ids))
+        .all();
+
+      if (msgs.length === 0) {
+        return res.status(404).json({ error: "Messages not found." });
+      }
+      if (msgs.some((m) => m.senderId !== req.user.id)) {
+        return res.status(403).json({ error: "You can only delete your own messages." });
+      }
+
+      const deletedIds = await deleteAuthorizedMessages(msgs);
+      return res.json({
+        success: true,
+        deletedIds,
+        deletedCount: deletedIds.length,
+      });
+    } catch (err) {
+      console.error("Bulk Delete Messages Error:", err);
+      return res.status(500).json({ error: "Failed to delete messages." });
     }
   }
 );
@@ -1251,8 +1373,10 @@ router.delete(
   }
 );
 
-// A one-to-one chat is deleted for both participants, so only someone who is in
-// the conversation may remove it.
+// Deleting a one-to-one chat clears and hides it only for the caller so the
+// other participant keeps their conversation and can continue messaging.
+// If the other person sends a message later, the thread reappears for the
+// caller showing only messages sent after their deletion timestamp.
 router.delete(
   "/conversations/:id",
   requireAuth,
@@ -1260,14 +1384,29 @@ router.delete(
   async (req, res) => {
     try {
       const convId = req.params.id;
-      const conversation = await db
-        .select()
-        .from(schema.conversations)
-        .where(eq(schema.conversations.id, convId))
-        .get();
+      const [conversation, participants, latestMsg] = await Promise.all([
+        db
+          .select()
+          .from(schema.conversations)
+          .where(eq(schema.conversations.id, convId))
+          .get(),
+        db
+          .select()
+          .from(schema.conversationParticipants)
+          .where(eq(schema.conversationParticipants.conversationId, convId))
+          .all(),
+        db
+          .select({ createdAt: schema.messages.createdAt })
+          .from(schema.messages)
+          .where(eq(schema.messages.conversationId, convId))
+          .orderBy(desc(schema.messages.createdAt))
+          .limit(1)
+          .get(),
+      ]);
 
       if (!conversation) return res.status(404).json({ error: "Conversation not found." });
-      if (!await isParticipant(convId, req.user.id)) {
+      const callerParticipation = participants.find((p) => p.userId === req.user.id);
+      if (!callerParticipation) {
         return res.status(403).json({ error: "Access denied." });
       }
       if (conversation.type === "section") {
@@ -1276,29 +1415,57 @@ router.delete(
         });
       }
 
-      const msgs = await db
-        .select()
-        .from(schema.messages)
-        .where(eq(schema.messages.conversationId, convId))
-        .all();
+      const now = new Date().toISOString();
+      const cutoff =
+        latestMsg?.createdAt && latestMsg.createdAt > now ? latestMsg.createdAt : now;
 
-      await removeMessageArtifacts(msgs);
-
-      await db.delete(schema.messages).where(eq(schema.messages.conversationId, convId)).run();
       await db
-        .delete(schema.conversationParticipants)
-        .where(eq(schema.conversationParticipants.conversationId, convId))
+        .update(schema.conversationParticipants)
+        .set({
+          clearedAt: cutoff,
+          hiddenAt: cutoff,
+          lastReadAt: cutoff,
+        })
+        .where(
+          and(
+            eq(schema.conversationParticipants.conversationId, convId),
+            eq(schema.conversationParticipants.userId, req.user.id)
+          )
+        )
         .run();
+
       await db
         .delete(schema.notifications)
         .where(
           and(
+            eq(schema.notifications.userId, req.user.id),
             eq(schema.notifications.type, "new_message"),
             eq(schema.notifications.referenceId, convId)
           )
         )
         .run();
-      await db.delete(schema.conversations).where(eq(schema.conversations.id, convId)).run();
+
+      // If every participant has cleared the thread up to some point, messages
+      // older than the earliest clear timestamp are invisible to everyone.
+      const effectiveClears = participants.map((p) =>
+        p.userId === req.user.id ? cutoff : p.clearedAt
+      );
+      if (effectiveClears.every(Boolean)) {
+        const minClearedAt = effectiveClears.reduce((min, val) => (val < min ? val : min));
+        const expiredMsgs = await db
+          .select()
+          .from(schema.messages)
+          .where(
+            and(
+              eq(schema.messages.conversationId, convId),
+              lte(schema.messages.createdAt, minClearedAt)
+            )
+          )
+          .all();
+        if (expiredMsgs.length > 0) {
+          await deleteAuthorizedMessages(expiredMsgs);
+        }
+      }
 
       return res.json({ success: true });
     } catch (err) {
@@ -1311,7 +1478,8 @@ router.delete(
 router.patch("/conversations/:id/read", requireAuth, async (req, res) => {
   try {
     const convId = req.params.id;
-    if (!(await isParticipant(convId, req.user.id))) {
+    const participation = await getParticipation(convId, req.user.id);
+    if (!participation) {
       return res.status(403).json({ error: "Access denied." });
     }
 
@@ -1347,7 +1515,8 @@ router.patch("/conversations/:id/read", requireAuth, async (req, res) => {
       .where(
         and(
           eq(schema.messages.conversationId, convId),
-          ne(schema.messages.senderId, req.user.id)
+          ne(schema.messages.senderId, req.user.id),
+          ...(participation.clearedAt ? [gt(schema.messages.createdAt, participation.clearedAt)] : [])
         )
       )
       .all();

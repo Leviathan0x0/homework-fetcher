@@ -7,6 +7,40 @@ const REPO_URL = "https://github.com/Leviathan0x0/homework-fetcher";
 
 const FALLBACK_COMMITS = [
   {
+    sha: "v1.7.2-20261201",
+    authorName: "Leviathan0x0",
+    authorLogin: "Leviathan0x0",
+    date: "2026-12-01T18:16:00+05:30",
+    message:
+      "feat(messages): mobile messaging actions, bulk delete, per-user chat clear & startup perf; bump to v1.7.2\n" +
+      "- Tap or long-press messages on mobile for smooth Reply, Select, and Delete options\n" +
+      "- Bulk-delete multiple own messages at once via POST /api/messages/bulk-delete\n" +
+      "- Per-user DM chat deletion keeps the peer thread intact and resurfaces on new replies\n" +
+      "- Mobile sidebar button shown on Messages inbox; hidden only when a chat is open\n" +
+      "- Self-hosted fonts, WebP login assets, and deferred chunk/Sentry loading",
+  },
+  {
+    sha: "d6e06d9f6ff1720a59f898f6a4831d997effc063",
+    authorName: "Leviathan0x0",
+    authorLogin: "Leviathan0x0",
+    date: "2026-11-29T20:51:04+05:30",
+    message: "fix(login): remove white gap below sign-in surface; bump to v1.7.1",
+  },
+  {
+    sha: "84cef19a0dd35922b187905b0a80370b085bf414",
+    authorName: "Leviathan0x0",
+    authorLogin: "Leviathan0x0",
+    date: "2026-11-29T20:44:37+05:30",
+    message: "feat(ui): polish messages, filters and preview sidebar; bump to v0.7.0",
+  },
+  {
+    sha: "02944eb90ab5c05b1f81e0ba55b0ad3a2c5066c4",
+    authorName: "Leviathan0x0",
+    authorLogin: "Leviathan0x0",
+    date: "2026-11-29T16:00:55+05:30",
+    message: "feat(ui): add What's New changelog, progressive blur, and UI polish",
+  },
+  {
     sha: "d0ae79af329b8b372d5d25febfb76a8b152e3189",
     authorName: "usehoplite & Guranshbir Singh",
     authorLogin: "Leviathan0x0",

@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { cn } from '../utils/cn';
-import { Reicon } from './ui/reicon';
+import { Glyph } from './ui/reicon/glyphs';
 import { ForgotPasswordDialog } from './ForgotPasswordDialog';
 import { Ring } from "@/components/loading-ui/ring";
 
@@ -25,7 +25,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [switchDirection, setSwitchDirection] = useState(1);
   const [localError, setLocalError] = useState<string | null>(null);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  // The signed-in shell is split out so this screen can paint without it. Once
+  // someone starts typing they are about to need it, so pull it in behind them.
+  const shellWarmed = useRef(false);
+  const warmShell = () => {
+    if (shellWarmed.current) return;
+    shellWarmed.current = true;
+    void import('./app-sidebar');
+    void import('./site-header');
+    void import('./TodayView');
+  };
   const prefersReducedMotion = useReducedMotion();
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.classList.add('login-screen');
+    return () => {
+      root.classList.remove('login-screen');
+    };
+  }, []);
 
   const handleModeChange = (mode: 'student' | 'teacher') => {
     if (mode === loginMode) return;
@@ -62,7 +80,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       {/* Keep the school artwork full-bleed, with a quiet overlay for legibility. */}
       <div className="absolute inset-0" aria-hidden>
         <img
-          src="/login-hero.jpg"
+          src="/login-hero.webp"
           alt=""
           className="h-full w-full object-cover"
         />
@@ -77,7 +95,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <div className="my-auto w-full max-w-[410px]">
             <div className="mb-8 sm:mb-9">
               <div className="mb-6 flex items-center gap-3">
-                <img src="/logo.svg" alt="" className="h-11 w-11 object-contain" />
+                <img src="/logo-mark.webp" alt="" className="h-11 w-11 object-contain" />
               </div>
 
               <h1 className="text-[2.5rem] leading-[1.04] text-[#f8f5ee] sm:text-[2.8rem] [font-family:'Fraunces',Georgia,serif]">
@@ -110,7 +128,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     'disabled:cursor-not-allowed disabled:opacity-50'
                   )}
                 >
-                  <Reicon name={iconName} size={14} />
+                  <Glyph name={iconName} size={14} />
                   {label}
                 </button>
               ))}
@@ -118,12 +136,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
             {activeError && (
               <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-300/30 bg-rose-950/75 px-4 py-3 text-sm text-rose-100" role="alert">
-                <Reicon name="alert-circle" size={16} preset="pulse" className="mt-0.5 shrink-0 text-rose-300" />
+                <Glyph name="alert-circle" size={16} preset="pulse" className="mt-0.5 shrink-0 text-rose-300" />
                 <div className="flex-1 leading-relaxed">{activeError}</div>
               </div>
             )}
 
-            <form className="space-y-5" onSubmit={handleSubmit}>
+            <form className="space-y-5" onSubmit={handleSubmit} onFocus={warmShell}>
               <AnimatePresence initial={false} mode="popLayout">
                 <motion.div
                   key={loginMode}
@@ -149,7 +167,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       {loginMode === 'teacher' ? 'Teacher ID' : 'Student ID'}
                     </label>
                     <div className="relative">
-                      <Reicon
+                      <Glyph
                         name="credit-card"
                         size={16}
                         className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#f5f2eb]/45"
@@ -189,7 +207,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       </button>
                     </div>
                     <div className="relative">
-                      <Reicon
+                      <Glyph
                         name="lock"
                         size={16}
                         className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#f5f2eb]/45"
@@ -217,7 +235,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-[#f5f2eb]/50 transition-colors hover:text-[#f8f5ee] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 cursor-pointer"
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                       >
-                        <Reicon name={showPassword ? 'eye-off' : 'eye'} size={16} preset="scale" />
+                        <Glyph name={showPassword ? 'eye-off' : 'eye'} size={16} preset="scale" />
                       </button>
                     </div>
                   </div>
@@ -244,7 +262,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 ) : (
                   <>
                     <span>Sign in</span>
-                    <Reicon name="arrow-right" size={16} preset="lift" />
+                    <Glyph name="arrow-right" size={16} preset="lift" />
                   </>
                 )}
               </button>

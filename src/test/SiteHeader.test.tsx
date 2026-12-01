@@ -64,10 +64,68 @@ describe('SiteHeader mobile pill layout', () => {
     expect(settingsButton.className).not.toContain('max-[350px]:hidden');
   });
 
-  it('puts chat back in a separate mobile-only left pill, blurs out secondary icons on mobile chat, and keeps chat options in the right pill', () => {
+  it('opens notifications as a viewport-bound panel outside the mobile pill', async () => {
+    render(
+      <SidebarProvider>
+        <SiteHeader
+          activeView="today"
+          role="student"
+          theme="light"
+          onThemeChange={vi.fn()}
+          onRefresh={vi.fn()}
+          onOpenSettings={vi.fn()}
+          isLoading={false}
+          unreadCount={1}
+          showNotifications={true}
+          onNavigate={vi.fn()}
+          onUnreadCountChange={vi.fn()}
+        />
+      </SidebarProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /notifications/i }));
+    const panel = (await screen.findByText('Notifications')).closest('.fixed') as HTMLElement;
+
+    // Portaled to the body so the scaled mobile pill cannot trap it, and
+    // bounded by the viewport on phones instead of overflowing the left edge.
+    expect(panel.parentElement).toBe(document.body);
+    expect(panel.className).toContain('left-3.5');
+    expect(panel.className).toContain('right-3.5');
+    expect(panel.className).toContain('md:right-[var(--notif-right)]');
+  });
+
+  it('shows the mobile sidebar pill on the Messages inbox and hides it only when a chat is open', () => {
     const onChatBack = vi.fn();
     const onChatMore = vi.fn();
-    render(
+    const { rerender } = render(
+      <SidebarProvider>
+        <SiteHeader
+          activeView="messages"
+          role="student"
+          theme="light"
+          onThemeChange={vi.fn()}
+          onRefresh={vi.fn()}
+          onOpenSettings={vi.fn()}
+          isLoading={false}
+          unreadCount={0}
+          showNotifications={false}
+          onNavigate={vi.fn()}
+          onUnreadCountChange={vi.fn()}
+          chatOpen={false}
+          onChatBack={onChatBack}
+          onChatMore={onChatMore}
+        />
+      </SidebarProvider>
+    );
+
+    const triggersOnInbox = screen.getAllByRole('button', { name: /toggle sidebar/i });
+    expect(triggersOnInbox).toHaveLength(2);
+    expect(
+      triggersOnInbox.some((btn) => btn.parentElement?.className.includes('md:hidden'))
+    ).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Back to conversations' })).not.toBeInTheDocument();
+
+    rerender(
       <SidebarProvider>
         <SiteHeader
           activeView="messages"
@@ -103,10 +161,10 @@ describe('SiteHeader mobile pill layout', () => {
     expect(secondaryActions.className).toContain('max-md:opacity-0');
     expect(secondaryActions.className).toContain('max-md:blur-[6px]');
     expect(secondaryActions.className).toContain('max-md:max-w-0');
-    // Mobile sidebar trigger pill is hidden in Messages; only the desktop trigger remains.
-    const triggersInMessages = screen.getAllByRole('button', { name: /toggle sidebar/i });
-    expect(triggersInMessages).toHaveLength(1);
-    expect(triggersInMessages[0].parentElement?.className).toContain('md:flex');
+    // Mobile sidebar trigger pill is hidden once a chat is open and back takes its place.
+    const triggersInChat = screen.getAllByRole('button', { name: /toggle sidebar/i });
+    expect(triggersInChat).toHaveLength(1);
+    expect(triggersInChat[0].parentElement?.className).toContain('md:flex');
     fireEvent.click(back);
     fireEvent.click(more);
     expect(onChatBack).toHaveBeenCalledOnce();

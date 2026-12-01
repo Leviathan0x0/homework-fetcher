@@ -69,6 +69,9 @@ interface ConversationRowProps {
   conv: Conversation;
   active: boolean;
   deleting: boolean;
+  mobileActionOpen: boolean;
+  reducedMotion: boolean;
+  onMobileActionChange: (id: string | null) => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => void;
 }
@@ -77,12 +80,30 @@ const ConversationRow = React.memo(function ConversationRow({
   conv,
   active,
   deleting,
+  mobileActionOpen,
+  reducedMotion,
+  onMobileActionChange,
   onOpen,
   onDelete,
 }: ConversationRowProps) {
   const unread = (conv.unreadCount || 0) > 0;
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressStartRef.current = null;
+  };
+
+  useEffect(() => clearLongPress, []);
+
   return (
   <div
+    data-conv-row={conv.id}
     className={cn(
       'group/conv relative flex items-stretch overflow-hidden border-l-2',
       active
@@ -91,8 +112,40 @@ const ConversationRow = React.memo(function ConversationRow({
     )}
   >
     <button
-      onClick={() => onOpen(conv.id)}
-      className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left cursor-pointer"
+      type="button"
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        suppressClickRef.current = false;
+        longPressStartRef.current = { x: e.clientX, y: e.clientY };
+        longPressTimerRef.current = window.setTimeout(() => {
+          suppressClickRef.current = true;
+          onMobileActionChange(conv.id);
+        }, 450);
+      }}
+      onPointerMove={(e) => {
+        const start = longPressStartRef.current;
+        if (!start) return;
+        if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) {
+          clearLongPress();
+        }
+      }}
+      onPointerUp={clearLongPress}
+      onPointerCancel={clearLongPress}
+      onContextMenu={(e) => {
+        if (mobileActionOpen) e.preventDefault();
+      }}
+      onClick={() => {
+        if (suppressClickRef.current) {
+          suppressClickRef.current = false;
+          return;
+        }
+        if (mobileActionOpen) {
+          onMobileActionChange(null);
+          return;
+        }
+        onOpen(conv.id);
+      }}
+      className="flex flex-1 min-w-0 items-center gap-3 px-4 py-3 text-left cursor-pointer touch-manipulation"
     >
       {conv.type === 'section' ? (() => {
         const pastel = avatarPastel(conv.section || 'group');
@@ -130,7 +183,7 @@ const ConversationRow = React.memo(function ConversationRow({
               <Reicon name="bell-off" size={12} className="text-neutral-400 shrink-0 opacity-60" />
             )}
           </div>
-          <div className="shrink-0 transition-[margin] duration-200 ease-out group-hover/conv:mr-7 group-focus-within/conv:mr-7 motion-reduce:transition-none">
+          <div className="shrink-0 transition-[margin] duration-200 ease-out md:group-hover/conv:mr-7 md:group-focus-within/conv:mr-7 motion-reduce:transition-none">
             {conv.lastMessageAt && (
               <span className="text-[10px] text-neutral-400 tabular-nums">
                 {formatChatListTime(conv.lastMessageAt)}
@@ -151,7 +204,7 @@ const ConversationRow = React.memo(function ConversationRow({
               ? (messagePreviewText(conv.lastMessagePreview || '', `${conv.memberCount || 0} classmates`))
               : (messagePreviewText(conv.lastMessagePreview || '', 'No messages yet'))}
           </p>
-          <div className="flex shrink-0 items-center gap-2 transition-[margin] duration-200 ease-out group-hover/conv:mr-7 group-focus-within/conv:mr-7 motion-reduce:transition-none">
+          <div className="flex shrink-0 items-center gap-2 transition-[margin] duration-200 ease-out md:group-hover/conv:mr-7 md:group-focus-within/conv:mr-7 motion-reduce:transition-none">
             {conv.type === 'section' && conv.memberCount ? (
               <span className="text-[10px] text-neutral-400 tabular-nums">
                 {conv.memberCount}
@@ -171,12 +224,52 @@ const ConversationRow = React.memo(function ConversationRow({
         </div>
       </div>
     </button>
+    <AnimatePresence initial={false}>
+      {mobileActionOpen && (
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, x: 10, scale: 0.94, filter: 'blur(4px)' }}
+          animate={{ opacity: 1, x: 0, scale: 1, filter: 'blur(0px)' }}
+          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 8, scale: 0.95, filter: 'blur(4px)' }}
+          transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
+          className="flex shrink-0 items-center gap-1 pr-3 md:hidden"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onMobileActionChange(null);
+              onDelete(conv.id);
+            }}
+            disabled={deleting}
+            aria-label={conv.type === 'section' ? `Leave ${classGroupLabel(conv.section)}` : 'Delete conversation'}
+            className="inline-flex h-8 items-center gap-1 rounded-full border border-rose-200/80 bg-rose-50 px-2.5 text-[11.5px] font-medium text-rose-600 cursor-pointer touch-manipulation active:scale-95 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/60 dark:text-rose-300"
+          >
+            {deleting ? (
+              <Ring className="size-3.5" />
+            ) : conv.type === 'section' ? (
+              <Reicon name="logout" size={13} />
+            ) : (
+              <Reicon name="trash" size={13} />
+            )}
+            <span>{conv.type === 'section' ? 'Leave' : 'Delete'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onMobileActionChange(null)}
+            aria-label="Cancel conversation action"
+            className="flex size-8 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-200/60 hover:text-neutral-700 cursor-pointer touch-manipulation dark:hover:bg-white/10 dark:hover:text-neutral-200"
+          >
+            <Reicon name="x" size={14} />
+          </button>
+        </motion.div>
+      )}
+    </AnimatePresence>
     <button
+      type="button"
       onClick={() => onDelete(conv.id)}
       disabled={deleting}
       title={conv.type === 'section' ? `Leave ${classGroupLabel(conv.section)}` : 'Delete conversation'}
       aria-label={conv.type === 'section' ? `Leave ${classGroupLabel(conv.section)}` : 'Delete conversation'}
-      className="absolute right-2 top-1/2 z-10 -translate-y-1/2 translate-x-2 rounded-md bg-white/95 p-1.5 text-neutral-400 opacity-0 shadow-2xs transition-all duration-200 hover:bg-rose-50 hover:text-rose-600 focus-visible:translate-x-0 focus-visible:opacity-100 disabled:opacity-50 group-hover/conv:translate-x-0 group-hover/conv:opacity-100 group-focus-within/conv:translate-x-0 group-focus-within/conv:opacity-100 dark:bg-[#141417]/95 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+      className="hidden md:flex md:items-center md:justify-center md:absolute md:right-2 md:top-1/2 md:z-10 md:-translate-y-1/2 md:translate-x-2 md:rounded-md md:bg-white/95 md:p-1.5 md:text-neutral-400 md:opacity-0 md:shadow-2xs md:transition-all md:duration-200 md:cursor-pointer md:hover:bg-rose-50 md:hover:text-rose-600 md:focus-visible:translate-x-0 md:focus-visible:opacity-100 md:disabled:opacity-50 md:group-hover/conv:translate-x-0 md:group-hover/conv:opacity-100 md:group-focus-within/conv:translate-x-0 md:group-focus-within/conv:opacity-100 md:dark:bg-[#141417]/95 md:dark:hover:bg-rose-950/40 md:dark:hover:text-rose-400"
     >
       {deleting ? (
         <Ring className="size-3.5" />
@@ -223,8 +316,13 @@ interface MessageRowProps {
   clusteredWithNext: boolean;
   isSectionChat: boolean;
   deleting: boolean;
+  selected: boolean;
+  selectMode?: boolean;
+  checked?: boolean;
   flyOrigin?: FlyOrigin;
   reducedMotion: boolean;
+  onToggleSelect: (id: string) => void;
+  onStartSelect?: (id: string) => void;
   onReply: (m: Message) => void;
   onDelete: (id: string) => void;
   onPreview: (media: { url: string; name: string }) => void;
@@ -232,26 +330,44 @@ interface MessageRowProps {
 }
 
 // Memoized so composer keystrokes and polls only re-render rows that changed.
-const MessageRow = React.memo(function MessageRow({
+export const MessageRow = React.memo(function MessageRow({
   m,
   showDay,
   clusteredWithPrev,
   clusteredWithNext,
   isSectionChat,
   deleting,
+  selected,
+  selectMode = false,
+  checked = false,
   flyOrigin,
   reducedMotion,
+  onToggleSelect,
+  onStartSelect,
   onReply,
   onDelete,
   onPreview,
   onMediaReady,
 }: MessageRowProps) {
   const bubbleRef = useRef<HTMLDivElement>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    longPressStartRef.current = null;
+  };
+
+  useEffect(() => clearLongPress, []);
 
   useLayoutEffect(() => {
     if (reducedMotion) return;
     const el = bubbleRef.current;
-    if (!el) return;
+    if (!el || typeof el.animate !== 'function') return;
     // The parent scrolls to the bottom in its own layout effect; measure on
     // the next frame so a sent bubble lands where it actually settles.
     const frame = requestAnimationFrame(() => {
@@ -281,6 +397,7 @@ const MessageRow = React.memo(function MessageRow({
 
   const isMine = Boolean(m.isMine);
   const isPending = String(m.id).startsWith('temp_');
+  const canSelectInBulk = selectMode && isMine && !isPending;
   const isImage =
     m.mimeType?.startsWith('image/') ||
     Boolean(m.originalFilename?.match(IMAGE_EXT_RE)) ||
@@ -303,9 +420,10 @@ const MessageRow = React.memo(function MessageRow({
       )}
       <div
         className={cn(
-          'flex w-full flex-col transition-[margin] duration-200 ease-out motion-reduce:transition-none',
+          'flex w-full flex-col transition-[margin,opacity] duration-200 ease-out motion-reduce:transition-none',
           isMine ? 'items-end' : 'items-start',
-          clusteredWithPrev ? 'mt-0.5' : 'mt-2.5'
+          clusteredWithPrev ? 'mt-0.5' : 'mt-2.5',
+          selectMode && (!isMine || isPending) && 'opacity-50'
         )}
       >
         {showSenderName && (
@@ -321,9 +439,68 @@ const MessageRow = React.memo(function MessageRow({
           </div>
         )}
         <div
-          ref={bubbleRef}
+          data-message-row={m.id}
+          onClick={
+            canSelectInBulk
+              ? () => onToggleSelect(m.id)
+              : undefined
+          }
           className={cn(
-            'max-w-[78%] sm:max-w-[62%] px-3 py-2 text-[13px] leading-relaxed relative group transition-[border-radius,opacity] duration-200 ease-out motion-reduce:transition-none',
+            'group flex w-full',
+            selectMode
+              ? cn('items-center gap-2', isMine ? 'flex-row justify-end' : 'flex-row justify-start', canSelectInBulk && 'cursor-pointer select-none')
+              : cn('flex-col md:items-center md:gap-1', isMine ? 'items-end md:flex-row-reverse md:justify-start' : 'items-start md:flex-row md:justify-start')
+          )}
+        >
+          <div
+            ref={bubbleRef}
+            onPointerDown={(e) => {
+              if (selectMode || isPending || (e.pointerType === 'mouse' && e.button !== 0)) return;
+              suppressClickRef.current = false;
+              longPressStartRef.current = { x: e.clientX, y: e.clientY };
+              longPressTimerRef.current = window.setTimeout(() => {
+                suppressClickRef.current = true;
+                onToggleSelect(m.id);
+              }, 420);
+            }}
+            onPointerMove={(e) => {
+              const start = longPressStartRef.current;
+              if (!start) return;
+              if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) {
+                clearLongPress();
+              }
+            }}
+            onPointerUp={clearLongPress}
+            onPointerCancel={clearLongPress}
+            onContextMenu={(e) => {
+              if (selected || selectMode) e.preventDefault();
+            }}
+            onClickCapture={(e) => {
+              if (selectMode && canSelectInBulk) {
+                // Clicking anywhere on the bubble in bulk-select mode toggles selection
+                // instead of opening attachments or external links.
+                e.preventDefault();
+                return;
+              }
+              if (suppressClickRef.current) {
+                suppressClickRef.current = false;
+                e.stopPropagation();
+                e.preventDefault();
+              }
+            }}
+            onClick={(e) => {
+              if (selectMode || isPending) return;
+              const target = e.target as HTMLElement | null;
+              if (target?.closest?.('a, button')) return;
+              if (window.getSelection?.()?.toString()) return;
+              onToggleSelect(m.id);
+            }}
+            className={cn(
+              'max-w-[78%] sm:max-w-[62%] px-3 py-2 text-[13px] leading-relaxed relative transition-[border-radius,opacity,box-shadow] duration-200 ease-out motion-reduce:transition-none',
+              !selectMode && !isPending && 'max-md:cursor-pointer max-md:select-text',
+              !selectMode && selected && 'max-md:ring-2 max-md:ring-neutral-900/15 dark:max-md:ring-white/25',
+              canSelectInBulk && checked && 'ring-2 ring-neutral-900/25 dark:ring-white/35',
+              selectMode && (!isMine || isPending) && 'pointer-events-none',
             isMine
               ? 'bg-neutral-900 text-neutral-50 dark:bg-[#e8e6e1] dark:text-neutral-900'
               : 'bg-white text-neutral-900 dark:bg-[#1a1a1e] dark:text-neutral-100 border border-neutral-200/80 dark:border-neutral-800',
@@ -337,37 +514,6 @@ const MessageRow = React.memo(function MessageRow({
             isPending && 'opacity-70'
           )}
         >
-          {!isPending && (
-            <>
-              <button
-                onClick={() => onReply(m)}
-                title="Reply to message"
-                aria-label="Reply to message"
-                className={cn(
-                  'absolute top-1/2 -translate-y-1/2 p-1 rounded-full text-neutral-400 hover:text-blue-600 dark:hover:text-blue-400 transition-all cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
-                  isMine ? '-left-9' : '-right-9'
-                )}
-              >
-                <Reicon name="arrow-left" size={14} />
-              </button>
-              {isMine && (
-                <button
-                  onClick={() => onDelete(m.id)}
-                  disabled={deleting}
-                  title="Delete message"
-                  aria-label="Delete message"
-                  className="absolute -left-[4.25rem] top-1/2 -translate-y-1/2 p-1 rounded-full text-neutral-400 hover:text-rose-600 dark:hover:text-rose-400 transition-all cursor-pointer disabled:opacity-50 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                >
-                  {deleting ? (
-                    <Ring className="size-3.5" />
-                  ) : (
-                    <Reicon name="trash" size={14} />
-                  )}
-                </button>
-              )}
-            </>
-          )}
-
           {m.requestRef && (
             <div className={cn(
               "text-[11px] mb-2 pb-1.5 border-l-2 pl-2 not-italic opacity-90",
@@ -483,6 +629,104 @@ const MessageRow = React.memo(function MessageRow({
               </span>
             )}
           </div>
+
+          </div>
+          {canSelectInBulk && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={checked}
+              aria-label={checked ? 'Deselect message' : 'Select message'}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleSelect(m.id);
+              }}
+              className={cn(
+                'flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors cursor-pointer touch-manipulation animate-in fade-in zoom-in-75 duration-150 motion-reduce:animate-none',
+                checked
+                  ? 'border-neutral-900 bg-neutral-900 text-white dark:border-white dark:bg-white dark:text-neutral-900'
+                  : 'border-neutral-300 bg-white dark:border-neutral-700 dark:bg-[#141417]'
+              )}
+            >
+              {checked && <Reicon name="check" size={12} />}
+            </button>
+          )}
+          {!isPending && !selectMode && (
+            <div
+              data-message-actions
+              data-open={selected ? 'true' : 'false'}
+              className={cn(
+                'grid transition-[grid-template-rows,opacity,transform,margin,visibility] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:contents',
+                selected
+                  ? 'mt-1.5 grid-rows-[1fr] opacity-100 translate-y-0 scale-100 visible'
+                  : 'mt-0 grid-rows-[0fr] opacity-0 -translate-y-1 scale-95 invisible pointer-events-none md:visible md:pointer-events-auto'
+              )}
+            >
+              <div
+                className={cn(
+                  'overflow-hidden flex items-center gap-1.5 md:overflow-visible md:gap-0.5',
+                  isMine && 'md:flex-row-reverse'
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onReply(m);
+                  }}
+                  title="Reply to message"
+                  aria-label="Reply to message"
+                  className={cn(
+                    'inline-flex h-8 items-center gap-1.5 rounded-full border border-neutral-200/90 bg-white/95 px-3 text-[12px] font-medium text-neutral-700 shadow-xs transition-all cursor-pointer touch-manipulation active:scale-95 dark:border-white/12 dark:bg-[#1a1a1f]/95 dark:text-neutral-200',
+                    'md:size-7 md:h-7 md:justify-center md:border-0 md:bg-transparent md:px-0 md:text-neutral-400 md:shadow-none md:hover:bg-neutral-200/60 md:hover:text-blue-600 md:dark:bg-transparent md:dark:text-neutral-500 md:dark:hover:bg-white/10 md:dark:hover:text-blue-400',
+                    'md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:focus-visible:opacity-100'
+                  )}
+                >
+                  <Reicon name="arrow-left" size={13} />
+                  <span className="md:hidden">Reply</span>
+                </button>
+                {isMine && onStartSelect && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onStartSelect(m.id);
+                    }}
+                    title="Select multiple messages"
+                    aria-label="Select message"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-neutral-200/90 bg-white/95 px-3 text-[12px] font-medium text-neutral-700 shadow-xs transition-all cursor-pointer touch-manipulation active:scale-95 dark:border-white/12 dark:bg-[#1a1a1f]/95 dark:text-neutral-200 md:hidden"
+                  >
+                    <Reicon name="circle-check" size={13} />
+                    <span>Select</span>
+                  </button>
+                )}
+                {isMine && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(m.id);
+                    }}
+                    disabled={deleting}
+                    title="Delete message"
+                    aria-label="Delete message"
+                    className={cn(
+                      'inline-flex h-8 items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-50/95 px-3 text-[12px] font-medium text-rose-600 shadow-xs transition-all cursor-pointer touch-manipulation active:scale-95 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/60 dark:text-rose-300',
+                      'md:size-7 md:h-7 md:justify-center md:border-0 md:bg-transparent md:px-0 md:text-neutral-400 md:shadow-none md:hover:bg-rose-50 md:hover:text-rose-600 md:dark:bg-transparent md:dark:text-neutral-500 md:dark:hover:bg-rose-950/40 md:dark:hover:text-rose-400',
+                      'md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 md:focus-visible:opacity-100'
+                    )}
+                  >
+                    {deleting ? (
+                      <Ring className="size-3.5" />
+                    ) : (
+                      <Reicon name="trash" size={13} />
+                    )}
+                    <span className="md:hidden">Delete</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </>
@@ -510,6 +754,9 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
   const pendingPrefillRef = useRef<string | null>(null);
   const draftIdRef = useRef<{ id: string; signature: string } | null>(null);
   const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState<Set<string>>(() => new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const [deletingConvId, setDeletingConvId] = useState<string | null>(null);
   const [reportingConv, setReportingConv] = useState(false);
   const currentStudentId = accountStudentId || sessionStorage.getItem('activeStudentId') || 'Student';
@@ -523,6 +770,8 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
   const [askClassBusy, setAskClassBusy] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   const [showMobileActions, setShowMobileActions] = useState(false);
+  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
+  const [mobileActionConvId, setMobileActionConvId] = useState<string | null>(null);
   const [sectionMembers, setSectionMembers] = useState<
     Array<{ id: string; studentId: string; displayName?: string | null; profilePictureUrl?: string | null; section?: string | null }>
   >([]);
@@ -535,7 +784,59 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
   useEffect(() => {
     window.dispatchEvent(new CustomEvent('active_conv_changed', { detail: activeConvId }));
     setShowMobileActions(false);
+    setSelectedMessageId(null);
+    setSelectMode(false);
+    setSelectedMessageIds(new Set());
+    setMobileActionConvId(null);
   }, [activeConvId]);
+
+  useEffect(() => {
+    if (!selectMode) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !bulkDeleting) {
+        setSelectMode(false);
+        setSelectedMessageIds(new Set());
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectMode, bulkDeleting]);
+
+  useEffect(() => {
+    if (!selectedMessageId) return;
+    const onPointerDown = (e: Event) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.(`[data-message-row="${selectedMessageId}"]`)) return;
+      setSelectedMessageId(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedMessageId(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedMessageId]);
+
+  useEffect(() => {
+    if (!mobileActionConvId) return;
+    const onPointerDown = (e: Event) => {
+      const target = e.target as Element | null;
+      if (target?.closest?.(`[data-conv-row="${mobileActionConvId}"]`)) return;
+      setMobileActionConvId(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileActionConvId(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileActionConvId]);
 
   const [previewMedia, setPreviewMedia] = useState<{ url: string; name: string } | null>(null);
 
@@ -582,8 +883,12 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
 
   useEffect(() => {
     if (!activeConvId) return;
-    // Wait for the thread's composer to mount; preventScroll keeps the chat
-    // pinned to the bottom while the keyboard opens on mobile.
+    // Only auto-focus on desktop viewports so opening a thread on mobile
+    // lets the user read messages without immediately popping up the keyboard.
+    const isDesktop =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(min-width: 768px)').matches;
+    if (!isDesktop) return;
     const frame = requestAnimationFrame(() =>
       textareaRef.current?.focus({ preventScroll: true })
     );
@@ -604,7 +909,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
 
   useEffect(() => {
     if (!showMobileActions) return;
-    const onPointerDown = (e: MouseEvent) => {
+    const onPointerDown = (e: Event) => {
       const target = e.target as Element | null;
       if (target?.closest?.('[aria-label="Conversation options"]')) return;
       if (threadActionsRef.current && !threadActionsRef.current.contains(target)) {
@@ -614,10 +919,10 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setShowMobileActions(false);
     };
-    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [showMobileActions]);
@@ -1290,7 +1595,41 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
     setSelectedFile(prepared);
   };
 
+  const handleToggleSelectMessage = useCallback((messageId: string) => {
+    setSelectedMessageId((prev) => (prev === messageId ? null : messageId));
+  }, []);
+
+  const handleStartSelectMessages = useCallback((initialId?: string) => {
+    setSelectedMessageId(null);
+    setSelectMode(true);
+    setSelectedMessageIds(initialId ? new Set([initialId]) : new Set());
+  }, []);
+
+  const handleExitSelectMessages = useCallback(() => {
+    if (bulkDeleting) return;
+    setSelectMode(false);
+    setSelectedMessageIds(new Set());
+  }, [bulkDeleting]);
+
+  const handleToggleBulkMessage = useCallback((messageId: string) => {
+    setSelectedMessageIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(messageId)) next.delete(messageId);
+      else next.add(messageId);
+      return next;
+    });
+  }, []);
+
+  const handleReplyToMessage = useCallback((m: Message) => {
+    setSelectedMessageId(null);
+    setReplyingTo(m);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus({ preventScroll: true });
+    });
+  }, []);
+
   const handleDeleteMessage = useCallback(async (messageId: string) => {
+    setSelectedMessageId(null);
     if (!confirm('Delete this message for everyone?')) return;
     setDeletingMessageId(messageId);
     try {
@@ -1333,7 +1672,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
       }
       return;
     }
-    if (!confirm('Delete this conversation and all of its messages?')) return;
+    if (!confirm('Delete this chat for you?\n\nYour message history will be cleared, while the other person keeps theirs.')) return;
     setDeletingConvId(convId);
     try {
       await messagingService.deleteConversation(convId);
@@ -1629,6 +1968,54 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
   // Never render a thread's messages under another thread's title, even for
   // the render before the selection effect clears local state.
   const visibleMessages = messagesConvId === activeConvId ? messages : EMPTY_MESSAGES;
+  const deletableMessageIds = useMemo(
+    () =>
+      visibleMessages
+        .filter((m) => Boolean(m.isMine) && !String(m.id).startsWith('temp_'))
+        .map((m) => m.id),
+    [visibleMessages]
+  );
+  const allOwnSelected =
+    deletableMessageIds.length > 0 &&
+    deletableMessageIds.every((id) => selectedMessageIds.has(id));
+
+  const handleToggleSelectAll = useCallback(() => {
+    setSelectedMessageIds((prev) => {
+      const everySelected =
+        deletableMessageIds.length > 0 &&
+        deletableMessageIds.every((id) => prev.has(id));
+      return everySelected ? new Set() : new Set(deletableMessageIds);
+    });
+  }, [deletableMessageIds]);
+
+  const handleBulkDeleteMessages = useCallback(async () => {
+    const ids = Array.from(selectedMessageIds).filter((id) => deletableMessageIds.includes(id));
+    if (ids.length === 0 || bulkDeleting) return;
+    const countLabel = ids.length === 1 ? '1 message' : `${ids.length} messages`;
+    if (!confirm(`Delete ${countLabel} for everyone?`)) return;
+    setBulkDeleting(true);
+    try {
+      let deletedIds = ids;
+      if (typeof messagingService.deleteMessages === 'function') {
+        const result = await messagingService.deleteMessages(ids);
+        if (Array.isArray(result?.deletedIds) && result.deletedIds.length > 0) {
+          deletedIds = result.deletedIds;
+        }
+      } else {
+        await Promise.all(ids.map((id) => messagingService.deleteMessage(id)));
+      }
+      const deletedSet = new Set(deletedIds);
+      setMessages((prev) => prev.filter((m) => !deletedSet.has(m.id)));
+      if (replyingTo && deletedSet.has(replyingTo.id)) setReplyingTo(null);
+      setSelectMode(false);
+      setSelectedMessageIds(new Set());
+      fetchConversations();
+    } catch (err: any) {
+      setFileError(typeof err?.message === 'string' ? err.message : 'Messages could not be deleted.');
+    } finally {
+      setBulkDeleting(false);
+    }
+  }, [selectedMessageIds, deletableMessageIds, bulkDeleting, replyingTo, fetchConversations]);
   const isSectionChat = activeConv?.type === 'section';
   const rowMeta = useMemo(
     () =>
@@ -1798,6 +2185,9 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
                   conv={conv}
                   active={activeConvId === conv.id}
                   deleting={deletingConvId === conv.id}
+                  mobileActionOpen={mobileActionConvId === conv.id}
+                  reducedMotion={Boolean(prefersReducedMotion)}
+                  onMobileActionChange={setMobileActionConvId}
                   onOpen={handleOpenConversation}
                   onDelete={handleDeleteConversation}
                 />
@@ -1826,7 +2216,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
           className="absolute inset-x-0 top-0 z-10 h-16 sm:h-20"
         />
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-3 sm:pt-2">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pt-2">
           {(() => {
             const groupPastel = avatarPastel(activeConv?.section || userSection || 'group');
             const headerBody = (
@@ -1882,7 +2272,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
           })()}
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 top-[5.75rem] z-20 flex justify-center px-3">
+        <div className="pointer-events-none absolute inset-x-0 top-[calc(5.75rem+env(safe-area-inset-top))] md:top-[5.75rem] z-20 flex justify-center px-3">
           <AnimatePresence>
             {activeConv?.pinnedHomework && (() => {
               const pinned = activeConv.pinnedHomework;
@@ -1903,7 +2293,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
                     disabled={pinning}
                     title="Unpin homework"
                     aria-label="Unpin homework"
-                    className="group/pin relative flex size-6 shrink-0 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white cursor-pointer disabled:opacity-50"
+                    className="group/pin relative flex size-7 shrink-0 items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white cursor-pointer touch-manipulation disabled:opacity-50"
                   >
                     <Reicon
                       name="pin"
@@ -1951,7 +2341,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
 
         <div
           ref={threadActionsRef}
-          className="pointer-events-none absolute right-3 top-1.5 z-30 flex flex-col items-end md:right-4 md:top-2.5"
+          className="pointer-events-none absolute right-3 top-[calc(3.25rem+env(safe-area-inset-top))] z-30 flex flex-col items-end md:right-4 md:top-2.5"
         >
           <button
             type="button"
@@ -1964,70 +2354,90 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
             <Reicon name="more-horizontal" size={18} />
           </button>
 
-          {showMobileActions && (
-            <div className="pointer-events-auto mt-1.5 w-48 rounded-2xl border border-neutral-200 bg-white/95 p-1.5 shadow-xl backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-150 dark:border-white/10 dark:bg-[#141417]/95">
-              <button
-                type="button"
-                disabled={!activeConvId || pinning}
-                onClick={() => {
-                  setShowMobileActions(false);
-                  if (activeConv?.pinnedHomeworkId) handlePinHomework(null);
-                  else openPinPicker();
-                }}
-                className={MOBILE_ACTION_CLASS}
+          <AnimatePresence>
+            {showMobileActions && (
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, y: -6, scale: 0.96, filter: 'blur(4px)' }}
+                animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.97, filter: 'blur(4px)' }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+                className="pointer-events-auto mt-0 md:mt-1.5 w-48 origin-top-right rounded-2xl border border-neutral-200 bg-white/95 p-1.5 shadow-xl backdrop-blur-xl dark:border-white/10 dark:bg-[#141417]/95"
               >
-                <Reicon name="pin" size={15} />
-                {activeConv?.pinnedHomeworkId ? 'Unpin homework' : 'Pin homework'}
-              </button>
-              {activeConv?.type === 'section' && (
                 <button
                   type="button"
+                  disabled={!activeConvId || pinning}
                   onClick={() => {
                     setShowMobileActions(false);
-                    openMembersPanel();
+                    if (activeConv?.pinnedHomeworkId) handlePinHomework(null);
+                    else openPinPicker();
                   }}
                   className={MOBILE_ACTION_CLASS}
                 >
-                  <Reicon name="users" size={15} /> View classmates
+                  <Reicon name="pin" size={15} />
+                  {activeConv?.pinnedHomeworkId ? 'Unpin homework' : 'Pin homework'}
                 </button>
-              )}
-              <button
-                type="button"
-                disabled={!activeConvId || muting}
-                onClick={() => {
-                  setShowMobileActions(false);
-                  void handleToggleMute();
-                }}
-                className={MOBILE_ACTION_CLASS}
-              >
-                <Reicon name={activeConv?.muted ? 'bell' : 'bell-off'} size={15} />
-                {activeConv?.muted ? 'Unmute' : 'Mute'}
-              </button>
-              <button
-                type="button"
-                disabled={!activeConvId || reportingConv}
-                onClick={() => {
-                  setShowMobileActions(false);
-                  void handleReportConversation();
-                }}
-                className={MOBILE_ACTION_CLASS}
-              >
-                <Reicon name="flag" size={15} /> Report chat
-              </button>
-              <button
-                type="button"
-                disabled={!activeConvId || deletingConvId === activeConvId}
-                onClick={() => {
-                  setShowMobileActions(false);
-                  void handleDeleteConversation(activeConvId!);
-                }}
-                className={cn(MOBILE_ACTION_CLASS, 'text-rose-600 dark:text-rose-300')}
-              >
-                <Reicon name={activeConv?.type === 'section' ? 'logout' : 'trash'} size={15} />
-                {activeConv?.type === 'section' ? 'Leave class' : 'Delete chat'}
-              </button>
-            </div>
-          )}
+                {activeConv?.type === 'section' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMobileActions(false);
+                      openMembersPanel();
+                    }}
+                    className={MOBILE_ACTION_CLASS}
+                  >
+                    <Reicon name="users" size={15} /> View classmates
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!activeConvId || muting}
+                  onClick={() => {
+                    setShowMobileActions(false);
+                    void handleToggleMute();
+                  }}
+                  className={MOBILE_ACTION_CLASS}
+                >
+                  <Reicon name={activeConv?.muted ? 'bell' : 'bell-off'} size={15} />
+                  {activeConv?.muted ? 'Unmute' : 'Mute'}
+                </button>
+                {deletableMessageIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowMobileActions(false);
+                      handleStartSelectMessages();
+                    }}
+                    className={MOBILE_ACTION_CLASS}
+                  >
+                    <Reicon name="circle-check" size={15} /> Select messages
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={!activeConvId || reportingConv}
+                  onClick={() => {
+                    setShowMobileActions(false);
+                    void handleReportConversation();
+                  }}
+                  className={MOBILE_ACTION_CLASS}
+                >
+                  <Reicon name="flag" size={15} /> Report chat
+                </button>
+                <button
+                  type="button"
+                  disabled={!activeConvId || deletingConvId === activeConvId}
+                  onClick={() => {
+                    setShowMobileActions(false);
+                    void handleDeleteConversation(activeConvId!);
+                  }}
+                  className={cn(MOBILE_ACTION_CLASS, 'text-rose-600 dark:text-rose-300')}
+                >
+                  <Reicon name={activeConv?.type === 'section' ? 'logout' : 'trash'} size={15} />
+                  {activeConv?.type === 'section' ? 'Leave class' : 'Delete chat'}
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         <div
@@ -2040,7 +2450,9 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
           }}
           className={cn(
             'flex-1 overflow-y-auto px-3 sm:px-5 pb-4 relative',
-            activeConv?.pinnedHomework ? 'pt-[7.75rem]' : 'pt-[5.5rem] sm:pt-[5.25rem]'
+            activeConv?.pinnedHomework
+              ? 'pt-[calc(8.25rem+env(safe-area-inset-top))] md:pt-[7.75rem]'
+              : 'pt-[calc(5.75rem+env(safe-area-inset-top))] sm:pt-[5.25rem]'
           )}
         >
           <BlurTransition
@@ -2092,9 +2504,14 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
                       clusteredWithNext={meta.clusteredWithNext}
                       isSectionChat={isSectionChat}
                       deleting={deletingMessageId === m.id}
+                      selected={selectedMessageId === m.id}
+                      selectMode={selectMode}
+                      checked={selectedMessageIds.has(m.id)}
                       flyOrigin={fly?.key === rowKey ? fly.origin : undefined}
                       reducedMotion={Boolean(prefersReducedMotion)}
-                      onReply={setReplyingTo}
+                      onToggleSelect={selectMode ? handleToggleBulkMessage : handleToggleSelectMessage}
+                      onStartSelect={handleStartSelectMessages}
+                      onReply={handleReplyToMessage}
                       onDelete={handleDeleteMessage}
                       onPreview={setPreviewMedia}
                       onMediaReady={handleMediaReady}
@@ -2136,7 +2553,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
           </div>
         )}
 
-        {attachedRequest && (
+        {!selectMode && attachedRequest && (
           <div className="mb-2 px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 flex items-start gap-2 animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none">
             <Reicon name="arrow-left" size={14} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
             <div className="flex-1 min-w-0">
@@ -2164,22 +2581,24 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
           </div>
         )}
 
-        {selectedFile && (
+        {!selectMode && selectedFile && (
           <div className="mb-2 px-2.5 py-2 rounded-lg bg-white dark:bg-[#141417] border border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2 text-[12px] animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none">
             <div className="flex items-center gap-2 min-w-0">
               <Reicon name="paperclip" size={14} className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
               <span className="font-medium truncate">{selectedFile.name}</span>
             </div>
             <button
+              type="button"
               onClick={() => setSelectedFile(null)}
-              className="p-1 rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
+              aria-label="Remove attachment"
+              className="flex size-7 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer touch-manipulation"
             >
               <Reicon name="x" size={14} />
             </button>
           </div>
         )}
 
-        {replyingTo && !attachedRequest && (
+        {!selectMode && replyingTo && !attachedRequest && (
           <div className="mb-2 px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 flex items-start gap-2 animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none">
             <Reicon name="arrow-left" size={14} className="text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
             <div className="flex-1 min-w-0">
@@ -2191,8 +2610,9 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
               </div>
             </div>
             <button
+              type="button"
               onClick={() => setReplyingTo(null)}
-              className="p-0.5 rounded-full text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 cursor-pointer shrink-0"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 cursor-pointer touch-manipulation"
               aria-label="Cancel reply"
             >
               <Reicon name="x" size={14} />
@@ -2200,54 +2620,108 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
           </div>
         )}
 
-        <div className="flex items-end gap-2 rounded-2xl border border-neutral-200 bg-white px-1.5 py-1 shadow-2xs dark:border-neutral-800 dark:bg-[#141417]">
-          <input
-            type="file"
-            ref={fileInputRef}
-            className="hidden"
-            accept=".pdf,.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,application/pdf"
-            onChange={(e) => {
-              const picked = e.target.files?.[0];
-              e.target.value = '';
-              if (picked) handlePickFile(picked);
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex size-9 shrink-0 items-center justify-center rounded-xl text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 cursor-pointer"
-            title="Attach PDF or photo"
-            aria-label="Attach PDF or photo"
-          >
-            <Reicon name="paperclip" size={18} />
-          </button>
+        {selectMode ? (
+          <div className="flex items-center justify-between gap-2 rounded-2xl border border-neutral-200 bg-white px-3 py-2 shadow-2xs dark:border-neutral-800 dark:bg-[#141417] animate-in fade-in slide-in-from-bottom-1 duration-150 motion-reduce:animate-none">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={handleExitSelectMessages}
+                disabled={bulkDeleting}
+                aria-label="Cancel message selection"
+                className="flex size-8 shrink-0 items-center justify-center rounded-xl text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-white cursor-pointer touch-manipulation disabled:opacity-50"
+              >
+                <Reicon name="x" size={16} />
+              </button>
+              <span className="text-[13px] font-medium text-neutral-900 dark:text-neutral-100 truncate tabular-nums">
+                {selectedMessageIds.size > 0
+                  ? `${selectedMessageIds.size} selected`
+                  : 'Select messages'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {deletableMessageIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleToggleSelectAll}
+                  disabled={bulkDeleting}
+                  className="h-8 rounded-xl px-2.5 text-[12px] font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-white cursor-pointer touch-manipulation disabled:opacity-50"
+                >
+                  {allOwnSelected ? 'Clear' : 'Select all'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleBulkDeleteMessages}
+                disabled={selectedMessageIds.size === 0 || bulkDeleting}
+                aria-label="Delete selected messages"
+                className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-rose-600 px-3 text-[12px] font-semibold text-white transition-opacity hover:bg-rose-700 active:scale-95 disabled:opacity-35 cursor-pointer touch-manipulation"
+              >
+                {bulkDeleting ? (
+                  <Ring className="size-3.5" />
+                ) : (
+                  <Reicon name="trash" size={13} />
+                )}
+                <span>
+                  {selectedMessageIds.size > 0 ? `Delete (${selectedMessageIds.size})` : 'Delete'}
+                </span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-end gap-2 rounded-2xl border border-neutral-200 bg-white px-1.5 py-1 shadow-2xs dark:border-neutral-800 dark:bg-[#141417]">
+              <input
+                type="file"
+                ref={fileInputRef}
+                className="hidden"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp,application/pdf"
+                onChange={(e) => {
+                  const picked = e.target.files?.[0];
+                  e.target.value = '';
+                  if (picked) handlePickFile(picked);
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex size-9 shrink-0 items-center justify-center rounded-xl text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 cursor-pointer touch-manipulation"
+                title="Attach PDF or photo"
+                aria-label="Attach PDF or photo"
+              >
+                <Reicon name="paperclip" size={18} />
+              </button>
 
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            value={inputText}
-            onChange={(e) => {
-              setInputText(e.target.value);
-              e.target.style.height = '0px';
-              e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder="Message…"
-            className="h-9 max-h-[120px] min-h-9 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1 py-2 text-[13px] leading-5 text-neutral-900 placeholder:text-neutral-400 focus:outline-none dark:text-neutral-100 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
-          />
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                value={inputText}
+                enterKeyHint="send"
+                onChange={(e) => {
+                  setInputText(e.target.value);
+                  e.target.style.height = '0px';
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+                }}
+                onKeyDown={handleKeyDown}
+                placeholder="Message…"
+                className="h-9 max-h-[120px] min-h-9 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1 py-2 text-[14px] md:text-[13px] leading-5 text-neutral-900 placeholder:text-neutral-400 focus:outline-none dark:text-neutral-100 [&::-webkit-scrollbar]:hidden [scrollbar-width:none]"
+              />
 
-          <button
-            ref={sendButtonRef}
-            onClick={handleSend}
-            disabled={(!inputText.trim() && !selectedFile) || sending}
-            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-white transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-95 disabled:opacity-25 dark:bg-neutral-100 dark:text-neutral-900 cursor-pointer motion-reduce:transition-none motion-reduce:active:scale-100"
-          >
-            {sending ? <Ring className="size-4" /> : <Reicon name="send" size={16} />}
-          </button>
-        </div>
-        <p className="mt-1.5 px-1 text-[10px] text-neutral-400">
-          PDFs and photos only · Enter to send
-        </p>
+              <button
+                type="button"
+                ref={sendButtonRef}
+                onClick={handleSend}
+                disabled={(!inputText.trim() && !selectedFile) || sending}
+                aria-label="Send message"
+                className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-white transition-[opacity,transform] duration-150 ease-out hover:opacity-90 active:scale-95 disabled:opacity-25 dark:bg-neutral-100 dark:text-neutral-900 cursor-pointer touch-manipulation motion-reduce:transition-none motion-reduce:active:scale-100"
+              >
+                {sending ? <Ring className="size-4" /> : <Reicon name="send" size={16} />}
+              </button>
+            </div>
+            <p className="mt-1.5 px-1 text-[10px] text-neutral-400">
+              PDFs and photos only<span className="hidden md:inline"> · Enter to send</span>
+            </p>
+          </>
+        )}
       </div>
     </div>
   );
@@ -2347,7 +2821,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
                   <Reicon name="x" size={16} />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto px-2 py-2">
+              <div className="flex-1 overflow-y-auto px-2 py-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-2">
                 {membersLoading ? (
                   <div className="flex items-center justify-center py-10">
                     <Ring className="size-4 text-neutral-400" />
@@ -2518,7 +2992,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ userSection, current
                 <Reicon name="x" size={16} />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-2">
+            <div className="flex-1 overflow-y-auto p-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-2">
               {pinLoading ? (
                 <div className="flex justify-center py-10">
                   <Ring className="size-4 text-neutral-400" />

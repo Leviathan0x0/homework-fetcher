@@ -62,9 +62,22 @@ function loadSentry(): Promise<typeof import("@sentry/react")> | null {
   return sentryLoader;
 }
 
-// Kick the import off at startup (no-op when disabled) so the SDK is ready
-// shortly after boot without blocking or inflating the entry bundle.
-loadSentry();
+// Start the SDK only once the page has loaded and the browser is idle. Kicking it
+// off at boot looked harmless because it is a dynamic import, but it is ~586 KB to
+// parse and download, and it competed with the app's own scripts for both. An error
+// before then is still caught: reportClientError loads the SDK immediately.
+function scheduleSentry() {
+  if (!enabled || typeof window === "undefined") return;
+  const idle = (cb: () => void) =>
+    typeof window.requestIdleCallback === "function"
+      ? window.requestIdleCallback(cb)
+      : window.setTimeout(cb, 200);
+  const start = () => idle(() => loadSentry());
+  if (document.readyState === "complete") start();
+  else window.addEventListener("load", start, { once: true });
+}
+
+scheduleSentry();
 
 export function reportClientError(error: Error, componentStack?: string) {
   const loader = loadSentry();

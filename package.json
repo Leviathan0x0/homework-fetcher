@@ -1,6 +1,6 @@
 {
   "name": "homework-fetcher",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "Clean, minimal, calm consumer homework dashboard",
   "homepage": "https://mmss64.vercel.app",
   "main": "server.js",

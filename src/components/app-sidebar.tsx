@@ -90,7 +90,7 @@ export function AppSidebar({
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" className="group data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground group-data-[collapsible=icon]:h-12! group-data-[collapsible=icon]:w-8!">
-              <img src="/logo.svg" alt="MMSS Mohali Logo" className="size-8 object-contain shrink-0" />
+              <img src="/logo-mark.webp" alt="MMSS Mohali Logo" className="size-8 object-contain shrink-0" />
               <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                 <span className="truncate font-semibold text-xs">MMSS Mohali</span>
                 <span className="truncate text-[11px] text-muted-foreground">

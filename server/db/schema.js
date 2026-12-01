@@ -203,6 +203,8 @@ const conversationParticipants = sqliteTable(
     conversationId: text("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
     userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     lastReadAt: text("last_read_at"),
+    clearedAt: text("cleared_at"),
+    hiddenAt: text("hidden_at"),
     muted: integer("muted").notNull().default(0),
     createdAt: text("created_at").notNull(),
   },

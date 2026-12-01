@@ -65,4 +65,21 @@ describe('LoginPage', () => {
       'noopener noreferrer',
     );
   });
+
+  it('toggles the login-screen class on the root element while mounted', () => {
+    const { unmount } = render(
+      <LoginPage
+        errorMessage={null}
+        isLoading={false}
+        onDismissError={vi.fn()}
+        onLogin={vi.fn().mockResolvedValue(true)}
+      />,
+    );
+
+    expect(document.documentElement).toHaveClass('login-screen');
+
+    unmount();
+
+    expect(document.documentElement).not.toHaveClass('login-screen');
+  });
 });
